@@ -277,7 +277,7 @@
       dialog::backdrop {
         background: #23252560;
       }
-      #copy-setup { display: inline-flex; align-items: center; gap: 7px; }
+      #copy-setup { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 13em; gap: 7px; }
       #copy-status:not(:empty) { margin: -6px 0 12px; color: var(--muted); font-size: 13px; }
       #manual-copy { width: 100%; min-height: 8em; margin-bottom: 12px; font: inherit; }
       label.field {
@@ -423,7 +423,7 @@
               <rect x="8" y="8" width="12" height="13" rx="2.5" />
               <path d="M15 5.5v-1A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v10A1.5 1.5 0 0 0 4.5 16h1" />
             </svg>
-            Setup instructions
+            <span id="copy-label" aria-live="polite">Setup instructions</span>
           </button>
         </div>
         <p id="copy-status" role="status"></p>
@@ -476,14 +476,24 @@
           "Give me a test message using the actual tag and ask me to send it in that conversation. Verify that the reply identifies my workspace using Zo tools. If it fails, check channel health, chat enablement, tag routing and the agent connection, then help me retry."
         ].join("\n\n");
       }
+      const copyLabel = el("copy-label");
+      const defaultCopyLabel = copyLabel.textContent;
+      let copyResetTimer;
       el("copy-setup").onclick = async () => {
         const prompt = setupInstructions();
         const manual = el("manual-copy");
         try {
           await navigator.clipboard.writeText(prompt);
           manual.hidden = true;
-          el("copy-status").textContent = "Copied. Paste the instructions into your agent to get started.";
+          el("copy-status").textContent = "";
+          copyLabel.textContent = "Copied";
+          clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(() => {
+            copyLabel.textContent = defaultCopyLabel;
+          }, 2000);
         } catch {
+          clearTimeout(copyResetTimer);
+          copyLabel.textContent = defaultCopyLabel;
           manual.value = prompt;
           manual.hidden = false;
           manual.focus();
