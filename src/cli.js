@@ -207,12 +207,14 @@ async function daemon(db, id, dir, binding) {
   process.once("SIGTERM", finish);
   process.once("SIGINT", finish);
   const workspaces = getMeta(db, "slackWorkspaces", []);
-  const slackStates = new Map();
+  const slackStates = {};
+  setMeta(db, "slackWorkspaceHealth", slackStates);
   const slackJobs = workspaces.map(workspace => supervise("Slack",
     report => startSlackDesktop(dir, key, workspace, db, receive, report),
     value => {
-      slackStates.set(workspace.id, value);
-      const online = [...slackStates.values()].some(v => v === "listening" || v === "connected");
+      slackStates[workspace.id] = value;
+      setMeta(db, "slackWorkspaceHealth", slackStates);
+      const online = Object.values(slackStates).some(v => v === "listening" || v === "connected");
       status("Slack", online ? "listening" : value, true);
     },
   ));
@@ -265,7 +267,6 @@ async function main() {
         {
           ...publicState(db, id),
           channelDetails: getMeta(db, "channels", {}),
-          slackWorkspaces: getMeta(db, "slackWorkspaces", []),
           chats: listChats(db),
           website: getMeta(db, "publication", {}).hostname,
         },
@@ -307,6 +308,7 @@ async function main() {
       db.transaction(() => {
         const entries = getMeta(db, "slackWorkspaces", []).filter(item => item.id !== linked.id);
         setMeta(db, "slackWorkspaces", [...entries, linked]);
+        setMeta(db, "revision", getMeta(db, "revision", 0) + 1);
         db.query("DELETE FROM meta WHERE key='slack'").run();
       }).immediate();
       console.log("Connected Slack workspace " + linked.label + ".");

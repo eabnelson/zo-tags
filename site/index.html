@@ -533,10 +533,25 @@
         element.textContent = !state && busy ? "Checking…" : online ? "Online" : "Offline";
         element.className = "status " + (online ? "online" : "offline");
       }
+      function destinations() {
+        return names.flatMap(name => {
+          if (name === "Slack" && state?.slackWorkspaces?.length)
+            return state.slackWorkspaces.map(workspace => ({
+              key: "Slack:" + workspace.id,
+              name: "Slack · " + workspace.label + (state.slackWorkspaces.some(
+                other => other.id !== workspace.id && other.label === workspace.label,
+              ) ? " (" + workspace.id.slice(0, 8) + ")" : ""),
+              channel: workspace,
+            }));
+          return [{ key: name, name, channel: state?.channels.find(c => c.name === name) }];
+        });
+      }
+      function assigned(tag, key) {
+        return tag.channels.includes(key) || (key.startsWith("Slack:") && tag.channels.includes("Slack"));
+      }
       function renderChannels() {
         el("channels").replaceChildren(
-          ...names.map((name) => {
-            const channel = state?.channels.find((c) => c.name === name);
+          ...destinations().map(({ name, channel }) => {
             const card = node("div", "");
             card.className = "channel";
             const status = node("small", "");
@@ -579,7 +594,7 @@
           const route = node("span", label.name);
           route.className = "route";
           route.append(node("small", label.source));
-          const channels = node("span", tag.channels.join(", ") || "Paused");
+          const channels = node("span", destinations().filter(d => assigned(tag, d.key)).map(d => d.name).join(", ") || "Paused");
           channels.className = "assignments";
           const arrow = node("span", "›");
           arrow.className = "arrow";
@@ -610,15 +625,15 @@
           ),
         );
         el("checks").replaceChildren(
-          ...names.map((name) => {
+          ...destinations().map(({ key, name, channel }) => {
             const label = node("label", ""),
               input = document.createElement("input");
             input.type = "checkbox";
             input.name = "channel";
-            input.value = name;
+            input.value = key;
             input.checked = tag
-              ? tag.channels.includes(name)
-              : state.channels.some((c) => c.name === name && c.configured);
+              ? assigned(tag, key)
+              : !!channel?.configured;
             label.append(input, name);
             return label;
           }),
@@ -635,7 +650,7 @@
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "X-Tags-Request": "2",
+              "X-Tags-Request": "3",
             },
             body: JSON.stringify(payload),
           });

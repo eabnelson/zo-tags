@@ -83,6 +83,11 @@ export function setChatEnabled(db, id, enabled) {
   )
     throw Error("Unknown conversation. Use zo-tags chats list.");
 }
+// Older tags store "Slack" and apply to every linked workspace until edited.
+export function usesChannel(channels, channel, workspaceId) {
+  return channels.includes(channel) ||
+    (channel === "Slack" && !!workspaceId && channels.includes("Slack:" + workspaceId));
+}
 export function snapshot(db) {
   const heartbeat = getMeta(db, "heartbeat", 0);
   const health = getMeta(db, "channels", {});
@@ -91,8 +96,15 @@ export function snapshot(db) {
     .query("SELECT name,route,channels FROM tags ORDER BY name")
     .all()
     .map((tag) => ({ ...tag, channels: JSON.parse(tag.channels) }));
+  const workspaceHealth = getMeta(db, "slackWorkspaceHealth", {});
+  const workspaces = getMeta(db, "slackWorkspaces", []);
   return {
     tags,
+    slackWorkspaces: workspaces.map(({ id, label }) => ({
+      id, label, configured: true,
+      online: Date.now() - heartbeat < 90000 && ["listening", "connected"].includes(workspaceHealth[id]),
+      tagCount: tags.filter(tag => usesChannel(tag.channels, "Slack", id)).length,
+    })),
     channels: channelNames.map((name) => {
       const detail = health[name] || "Waiting for service";
       const listening = ["listening", "connected"].includes(detail);
@@ -100,7 +112,8 @@ export function snapshot(db) {
         name,
         configured: setup[name] ?? listening,
         online: Date.now() - heartbeat < 90000 && listening,
-        tagCount: tags.filter((tag) => tag.channels.includes(name)).length,
+        tagCount: tags.filter(tag => tag.channels.includes(name) ||
+          (name === "Slack" && workspaces.some(w => usesChannel(tag.channels, name, w.id)))).length,
       };
     }),
     runtimes: getMeta(db, "runtimes", []),
@@ -137,14 +150,17 @@ export function administerRequest(db, request) {
           !(original && original.route === request.route)
         )
           throw Error("Choose an available runtime or workspace agent.");
+        const workspaces = getMeta(db, "slackWorkspaces", []);
+        const allowed = [...channelNames, ...workspaces.map(w => "Slack:" + w.id)];
         const channels = request.channels;
         if (
           !Array.isArray(channels) ||
-          channels.some((ch) => !channelNames.includes(ch))
+          channels.some((ch) => !allowed.includes(ch)) ||
+          (channels.includes("Slack") && channels.some(ch => ch.startsWith("Slack:")))
         )
-          throw Error("Choose channels from iMessage, Slack and WhatsApp.");
+          throw Error("Choose a listed channel or connected Slack workspace.");
         const selected = JSON.stringify(
-          channelNames.filter((ch) => channels.includes(ch)),
+          allowed.filter((ch) => channels.includes(ch)),
         );
         if (
           request.originalName !== name &&
@@ -166,14 +182,14 @@ export function administerRequest(db, request) {
     })
     .immediate();
 }
-export function matchTag(db, text, channel) {
+export function matchTag(db, text, channel, workspaceId) {
   for (const hit of text.matchAll(
     /(?:^|[^\p{L}\p{N}_@.\-])@([a-z0-9_-]{1,32})(?![\p{L}\p{N}_-])/giu,
   )) {
     const tag = db
       .query("SELECT * FROM tags WHERE name=?")
       .get(hit[1].toLowerCase());
-    if (tag && JSON.parse(tag.channels).includes(channel)) return tag;
+    if (tag && usesChannel(JSON.parse(tag.channels), channel, workspaceId)) return tag;
   }
 }
 const replyPrefix = "Zo Tags · @";
@@ -194,7 +210,7 @@ export async function handle(db, event, run) {
     db
       .query("SELECT 1 FROM chats WHERE id=? AND enabled=1 AND since<=?")
       .get(id, time);
-  const tag = enabled() && matchTag(db, text, channel);
+  const tag = enabled() && matchTag(db, text, channel, event.workspaceId);
   if (
     !tag ||
     !db
@@ -209,14 +225,9 @@ export async function handle(db, event, run) {
     console.error("Turn failed:", error.message);
     answer = "I couldn’t finish that request. Check the machine’s Zo Tags log.";
   }
-  if (
-    enabled() &&
-    db
-      .query(
-        "SELECT 1 FROM tags,json_each(tags.channels) WHERE name=? AND route=? AND json_each.value=?",
-      )
-      .get(tag.name, tag.route, channel)
-  ) {
+  const current = db.query("SELECT route,channels FROM tags WHERE name=?").get(tag.name);
+  if (enabled() && current?.route === tag.route &&
+      usesChannel(JSON.parse(current.channels), channel, event.workspaceId)) {
     await reply(replyPrefix + tag.name + "\n" + answer.slice(0, 3700));
   }
 }

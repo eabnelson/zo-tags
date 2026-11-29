@@ -263,3 +263,33 @@ test("a different connector identity fails closed", async () => {
     "Workspace connection changed",
   );
 });
+
+test("Slack workspace assignments isolate matching, counts and replies after an edit", async () => {
+  const db = openStore(":memory:", "claude");
+  try {
+    const a = "a".repeat(32), b = "b".repeat(32);
+    setMeta(db, "slackWorkspaces", [{id:a, label:"Studio"}, {id:b, label:"Test"}]);
+    setMeta(db, "runtimes", ["claude"]);
+    setMeta(db, "heartbeat", Date.now());
+    setMeta(db, "slackWorkspaceHealth", {[a]:"connected", [b]:"reconnecting"});
+    expect(matchTag(db, "@zo hello", "Slack", b)?.name).toBe("zo");
+    const edit = ids => administerRequest(db, {op:"save", name:"zo", originalName:"zo",
+      revision:snapshot(db).revision, route:"claude", channels:ids.map(id => "Slack:" + id)});
+    edit([a]);
+    expect(matchTag(db, "@zo", "Slack", b)).toBeUndefined();
+    expect(matchTag(db, "@zo", "Slack")).toBeUndefined();
+    expect(matchTag(db, "@zo", "Slack", a)?.name).toBe("zo");
+    expect(() => edit(["unlinked"])).toThrow("connected Slack workspace");
+    expect(snapshot(db).slackWorkspaces.map(w => [w.online,w.tagCount])).toEqual([[true,1],[false,0]]);
+    const replies = [];
+    const event = () => ({id:"chat",label:"Studio chat",channel:"Slack",workspaceId:a,
+      message:crypto.randomUUID(),text:"@zo hi",time:Date.now(),reply:t=>replies.push(t)});
+    await handle(db,event(),()=>{throw Error("disabled");});
+    setChatEnabled(db,"chat",true);
+    await handle(db,event(),async()=>{edit([b]);return "answer";});
+    expect(replies).toBeEmpty();
+    expect(snapshot(db).slackWorkspaces.map(w=>w.tagCount)).toEqual([0,1]);
+    setMeta(db,"heartbeat",0);
+    expect(snapshot(db).slackWorkspaces.every(w=>!w.online)).toBe(true);
+  } finally { db.close(); }
+});

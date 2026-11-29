@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { createProntoSlack, createSlackBridge } from "pronto-slack";
-import { chatKey, matchTag, snapshot } from "./store.js";
+import { chatKey, matchTag, snapshot, usesChannel } from "./store.js";
 
 async function helperPath(dir) {
   if (typeof ZO_SLACK_HELPER === "undefined") throw Error("Use the compiled Zo Tags release for Slack.");
@@ -71,8 +71,8 @@ export async function subscribeSlackDesktop(slack, workspace, db, receive, statu
     const ready = await slack.qualify();
     if (ready.status !== "ready") throw Error("Reconnect " + workspace.label + " with zo-tags connect slack.");
     const sub = await slack.subscribe({
-      tags: () => snapshot(db).tags.filter(tag => tag.channels.includes("Slack")).map(tag => "@" + tag.name),
-      isRequest: text => !text.startsWith("Zo Tags · @") && !!matchTag(db, text, "Slack"),
+      tags: () => snapshot(db).tags.filter(tag => usesChannel(tag.channels, "Slack", workspace.id)).map(tag => "@" + tag.name),
+      isRequest: text => !text.startsWith("Zo Tags · @") && !!matchTag(db, text, "Slack", workspace.id),
       onHealth: event => status(event.state, true),
       onRecovery: result => {
         if (result.status === "recovered") status("listening", true);
@@ -83,7 +83,7 @@ export async function subscribeSlackDesktop(slack, workspace, db, receive, statu
         if (!observation.ownerParticipated) return;
         await receive({
           id: chatKey("slack-desktop", workspace.id, message.conversation),
-          channel: "Slack", label: workspace.label + " · " + message.conversation,
+          channel: "Slack", workspaceId: workspace.id, label: workspace.label + " · " + message.conversation,
           message: observation.messageId, text: message.text, time: Number(message.ts) * 1000,
           recovered: observation.origin === "recovered",
           reply: async text => {
