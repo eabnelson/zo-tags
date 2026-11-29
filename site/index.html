@@ -269,35 +269,9 @@
       dialog::backdrop {
         background: #23252560;
       }
-      #guide {
-        width: min(560px, calc(100vw - 32px));
-        max-height: 88dvh;
-        overflow: auto;
-      }
-      #guide .heading { margin-bottom: 3px; }
-      #guide h3 { margin: 0 0 4px; font-size: 15px; }
-      #guide p, #guide details { color: var(--muted); font-size: 14px; }
-      #guide fieldset { margin: 18px 0; }
-      .switcher {
-        display: flex; gap: 3px; padding: 3px;
-        background: var(--soft); border-radius: 9px;
-      }
-      .switcher label {
-        position: relative; flex: 1; padding: 6px 3px;
-        border-radius: 6px; text-align: center; font-size: 14px; cursor: pointer;
-      }
-      .switcher input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-      .switcher label:has(:checked) { background: white; box-shadow: 0 1px 3px #23252520; font-weight: 600; }
-      .switcher label:has(:focus-visible) { outline: 2px solid var(--tag); }
-      .steps { margin: 0; padding-left: 25px; }
-      .steps li { padding: 0 0 16px 5px; }
-      .steps li::marker { font-size: 14px; font-weight: 600; color: var(--muted); }
-      #guide code { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
-      .command { display: block; padding: 8px 11px; margin: 6px 0; background: var(--canvas); border: 1px solid var(--line); border-radius: 7px; user-select: all; }
-      #guide a { color: inherit; text-underline-offset: 2px; }
-      #guide details { border-top: 1px solid var(--line); padding-top: 12px; }
-      #guide summary { cursor: pointer; color: var(--ink); }
-      #guide details p { margin-top: 8px; }
+      #copy-setup { display: inline-flex; align-items: center; gap: 7px; }
+      #copy-status:not(:empty) { margin: -6px 0 12px; color: var(--muted); font-size: 13px; }
+      #manual-copy { width: 100%; min-height: 8em; margin-bottom: 12px; font: inherit; }
       label.field {
         display: grid;
         gap: 6px;
@@ -436,73 +410,19 @@
       <section aria-labelledby="channel-heading">
         <div class="heading">
           <h2 id="channel-heading">Channels</h2>
-          <button class="secondary" id="open-guide" aria-haspopup="dialog">Setup guide</button>
+          <button class="secondary" type="button" id="copy-setup" title="Copy setup instructions for your agent">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="8" y="8" width="12" height="13" rx="2.5" />
+              <path d="M15 5.5v-1A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v10A1.5 1.5 0 0 0 4.5 16h1" />
+            </svg>
+            Setup instructions
+          </button>
         </div>
+        <p id="copy-status" role="status"></p>
+        <textarea id="manual-copy" aria-label="Setup instructions for your agent" readonly hidden></textarea>
         <div id="channels" class="panel"></div>
       </section>
     </main>
-    <dialog id="guide" aria-labelledby="guide-title">
-      <div class="heading">
-        <h2 id="guide-title">Setup guide</h2>
-        <form method="dialog"><button class="minor">Close</button></form>
-      </div>
-      <p>Follow these steps on <strong id="guide-machine">your connected Mac</strong>.</p>
-      <fieldset>
-        <legend>Choose a channel</legend>
-        <div class="switcher">
-          <label><input type="radio" name="guide-channel" value="iMessage" checked />iMessage</label>
-          <label><input type="radio" name="guide-channel" value="Slack" />Slack</label>
-          <label><input type="radio" name="guide-channel" value="WhatsApp" />WhatsApp</label>
-        </div>
-      </fieldset>
-      <ol class="steps">
-        <li>
-          <div data-guide="iMessage">
-            <h3>Connect Messages</h3>
-            <p>Sign in to Messages. In Terminal, install the Messages helper.</p>
-            <code class="command">brew install steipete/tap/imsg</code>
-            <p>Open System Settings → Privacy &amp; Security → Full Disk Access. Click +, press ⌘⇧G, and enter this path.</p>
-            <code class="command">~/.local/share/zo-tags/zo-tags</code>
-            <p>Add the file and turn on access for zo-tags. Allow it to control Messages if macOS asks when sending a reply.</p>
-          </div>
-          <div data-guide="Slack" hidden>
-            <h3>Connect your Slack app</h3>
-            <p>Create a <a href="https://api.slack.com/apps" target="_blank" rel="noreferrer">Slack app</a> from the <a href="https://github.com/eabnelson/zo-tags/blob/main/slack-manifest.json" target="_blank" rel="noreferrer">zo-tags manifest</a> and install it in your Slack workspace. Generate an app-level token with <code>connections:write</code>.</p>
-            <p>In Terminal, export the app-level token as <code>SLACK_APP_TOKEN</code> and the bot token as <code>SLACK_BOT_TOKEN</code>. Run these commands, then invite the bot to your channel.</p>
-            <code class="command">zo-tags connect slack</code>
-            <code class="command">unset SLACK_APP_TOKEN SLACK_BOT_TOKEN</code>
-          </div>
-          <div data-guide="WhatsApp" hidden>
-            <h3>Link WhatsApp</h3>
-            <p>In Terminal, install the helper and start pairing.</p>
-            <code class="command">brew install openclaw/tap/wacli</code>
-            <code class="command">zo-tags connect whatsapp</code>
-            <p>On your phone, open WhatsApp → Linked devices → Link a device. Scan the QR code shown in Terminal.</p>
-          </div>
-        </li>
-        <li>
-          <div class="heading">
-            <h3>Enable one conversation</h3>
-            <small class="status" id="guide-status" role="status"></small>
-          </div>
-          <p>Once the channel shows <strong>Online</strong>, send a plain message in the conversation you want to use. In Terminal, list the chats.</p>
-          <code class="command">zo-tags chats list</code>
-          <p>Replace <code>ID</code> with that conversation’s ID. Everyone in it can then use the tags assigned to this channel.</p>
-          <code class="command">zo-tags chats enable ID</code>
-        </li>
-        <li>
-          <h3>Try a tag</h3>
-          <p id="guide-test"></p>
-          <code id="guide-message" class="command" hidden></code>
-        </li>
-      </ol>
-      <details>
-        <summary>Mac setup and troubleshooting</summary>
-        <p>On a new Mac, enroll it in Zo, sign in to Claude Code or Codex, and follow the <a href="https://github.com/eabnelson/zo-tags#install-on-a-connected-mac" target="_blank" rel="noreferrer">installation guide</a>.</p>
-        <p>If a channel stays offline, keep the Mac awake and signed in. Run <code>zo-tags status</code> to see the channel error. The service retries about every 30 seconds.</p>
-        <p id="guide-binding" hidden>For multiple enrollments, append <code></code> to zo-tags commands for this workspace.</p>
-      </details>
-    </dialog>
     <dialog id="editor" aria-labelledby="editor-title">
       <form id="form">
         <h2 id="editor-title">Add tag</h2>
@@ -536,27 +456,33 @@
       const node = (tag, text) =>
         Object.assign(document.createElement(tag), { textContent: text });
       const names = ["iMessage", "Slack", "WhatsApp"];
-      const guide = el("guide");
-      function updateGuide() {
-        const channel = guide.querySelector("input:checked").value;
-        guide.querySelectorAll("[data-guide]").forEach((content) => {
-          content.hidden = content.dataset.guide !== channel;
-        });
-        setChannelStatus(el("guide-status"), state?.channels.find((c) => c.name === channel));
-        el("guide-machine").textContent = state?.machineName || "your connected Mac";
-        const tag = state?.tags.find((t) => t.channels.includes(channel));
-        el("guide-test").textContent = tag
-          ? "Send this in the enabled conversation. The reply should name your Zo workspace."
-          : state
-            ? "Under Tags, add or edit a tag and select " + channel + ". Then return here for a test message."
-            : "Under Tags, choose a tag assigned to " + channel + " and send it in the enabled conversation with a question.";
-        el("guide-message").hidden = !tag;
-        el("guide-message").textContent = tag ? "@" + tag.name + " use the Zo tools to tell me which workspace we’re in" : "";
-        el("guide-binding").hidden = !state?.machine;
-        if (state?.machine) el("guide-binding").querySelector("code").textContent = "--machine " + state.machine;
+      function setupInstructions() {
+        const target = state?.machine
+          ? "Use the connected Mac " + JSON.stringify(state.machineName) + " and pass --machine " + state.machine + " to zo-tags commands."
+          : "Identify the connected Mac for this website before changing settings.";
+        return [
+          "Help me set up zo-tags for my Zo workspace at " + location.origin + ". " + target,
+          "Walk me through one step at a time. Use the terminal on that Mac to do the setup you can. Start by checking the existing installation, Zo connection, signed-in Claude Code or Codex subscription, and zo-tags status. Preserve my existing tags and working connections.",
+          "Ask which channel I want to use first. Follow the project instructions at https://github.com/eabnelson/zo-tags#install-on-a-connected-mac for installation and channel setup. For iMessage, help me grant Full Disk Access to ~/.local/share/zo-tags/zo-tags. For WhatsApp, guide me through scanning the pairing QR code. For Slack, guide me through connecting and inviting the app, using tokens entered locally.",
+          "Once the channel is online, help me choose an existing tag or configure one for that channel. Ask which conversation to enable and explain that everyone in it can use its tags. Have me send a plain message there for discovery, then use zo-tags chats list and zo-tags chats enable with its ID on the Mac.",
+          "Give me a test message using the actual tag and ask me to send it in that conversation. Verify that the reply identifies my workspace using Zo tools. If it fails, check channel health, chat enablement, tag routing and the agent connection, then help me retry."
+        ].join("\n\n");
       }
-      el("open-guide").onclick = () => { updateGuide(); guide.showModal(); };
-      guide.onchange = updateGuide;
+      el("copy-setup").onclick = async () => {
+        const prompt = setupInstructions();
+        const manual = el("manual-copy");
+        try {
+          await navigator.clipboard.writeText(prompt);
+          manual.hidden = true;
+          el("copy-status").textContent = "Copied. Paste the instructions into your agent to get started.";
+        } catch {
+          manual.value = prompt;
+          manual.hidden = false;
+          manual.focus();
+          manual.select();
+          el("copy-status").textContent = "Copy the selected instructions and paste them into your agent.";
+        }
+      };
       const form = el("form"),
         editor = el("editor");
       let state,
@@ -609,7 +535,6 @@
         );
       }
       function render() {
-        if (guide.open) updateGuide();
         renderChannels();
         el("add").disabled = !reachable || !state;
         const tags = el("tags");
