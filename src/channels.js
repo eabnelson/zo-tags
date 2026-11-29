@@ -27,40 +27,56 @@ export async function startMessages(dir, key, receive, status) {
     statePath: join(dir, "imessage.json"),
     referenceKey: key,
   });
-  const { databaseGeneration } = await messages.qualify();
-  const sub = await messages.subscribe({
-    async onEvent({ message, conversation, conversationFacts }) {
-      if (message.kind !== "message" || message.selfChatMirror) return;
-      const routing = conversationFacts.routing;
-      const id = routing
-        ? chatKey("imessage", routing.accountId, routing.conversationId)
-        : chatKey("imessage", databaseGeneration, conversation.chatId);
-      const label =
-        routing?.label ||
-        routing?.participants?.join(", ") ||
-        "Messages chat " + conversation.chatId;
-      await receive({
-        id,
-        channel: "iMessage",
-        label,
-        message: message.providerMessageId,
-        time: Date.parse(message.occurredAt),
-        text: message.text,
-        reply: async (text) =>
-          delivered(await messages.reply({ conversation, text })),
-      });
-    },
-  });
-  status("listening");
-  return { close: () => messages.close(), terminated: sub.terminated };
+  try {
+    const { databaseGeneration } = await messages.qualify();
+    const sub = await messages.subscribe({
+      onRecovery: (outcome) =>
+        status(
+          outcome.action === "retrying-checkpoint"
+            ? "reconnecting"
+            : "listening",
+          true,
+        ),
+      async onEvent({ message, conversation, conversationFacts }) {
+        if (message.kind !== "message" || message.selfChatMirror) return;
+        const routing = conversationFacts.routing;
+        const id = routing
+          ? chatKey("imessage", routing.accountId, routing.conversationId)
+          : chatKey("imessage", databaseGeneration, conversation.chatId);
+        const label =
+          routing?.label ||
+          routing?.participants?.join(", ") ||
+          "Messages chat " + conversation.chatId;
+        await receive({
+          id,
+          channel: "iMessage",
+          label,
+          message: message.providerMessageId,
+          time: Date.parse(message.occurredAt),
+          text: message.text,
+          reply: async (text) =>
+            delivered(await messages.reply({ conversation, text })),
+        });
+      },
+    });
+    status("listening", true);
+    return { close: () => messages.close(), terminated: sub.terminated };
+  } catch (error) {
+    await messages.close().catch(() => {});
+    throw error;
+  }
 }
 export async function startWhatsapp(dir, key, receive, status) {
   const wa = whatsapp(dir, key);
   const account = await wa.qualify();
-  if (account.status !== "ready")
+  if (account.status !== "ready") {
+    status("needs_link", false);
     throw Error("Run zo-tags connect whatsapp to link the account.");
+  }
+  status("starting", true);
   const sub = await wa.subscribe({
-    onHealth: (h) => status(h.state),
+    onHealth: (h) =>
+      status(h.state, h.state === "needs_link" ? false : undefined),
     async onEvent({ message, conversation }) {
       if (message.kind !== "message") return;
       await receive({
@@ -103,8 +119,11 @@ async function slackApi(token, method, args = {}) {
   return data;
 }
 export async function startSlack(tokens, receive, status) {
-  if (!tokens?.app || !tokens?.bot)
+  if (!tokens?.app || !tokens?.bot) {
+    status("needs_link", false);
     throw Error("Run zo-tags connect slack to link the app.");
+  }
+  status("starting", true);
   const auth = await slackApi(tokens.bot, "auth.test");
   const socket = new SocketModeClient({ appToken: tokens.app });
   const names = new Map();

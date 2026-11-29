@@ -1,8 +1,8 @@
 # Zo Tags
 
-Use `@zo` in an enabled iMessage, WhatsApp, or Slack conversation to work with your Zo workspace. Everyone in that chat can invoke any configured tag. The reply comes back to the same conversation. Slack replies stay in the triggering thread.
+Use `@zo` in an enabled iMessage, WhatsApp, or Slack conversation to work with your Zo workspace. Everyone in that chat can invoke the tags assigned to its channel. The reply comes back to the same conversation. Slack replies stay in the triggering thread.
 
-The download runs as a background service on an enrolled Mac. A protected Website in your Zo workspace lets you add and remove tags, change their routes, and enable or disable chats. Each tag can use Claude Code or Codex on the Mac, with Zo MCP attached on every turn, or run a specific workspace Agent. Local turns use your signed-in subscription. Workspace Agent turns use that Agent’s workspace billing and grants.
+The download runs as a background service on an enrolled Mac. A protected Website in your Zo workspace lets you add, rename and remove tags, choose their agents and channels, and see each channel’s setup and connection status. Each tag can use Claude Code or Codex on the Mac, with Zo MCP attached on every turn, or run a specific workspace Agent. Local turns use your signed-in subscription. Workspace Agent turns use that Agent’s workspace billing and grants.
 
 ## Install on a connected Mac
 
@@ -11,7 +11,8 @@ Use macOS 15 or newer, an active [Zo connected machine](https://cloud.zo.compute
 1. Download the installer from the [latest release](https://github.com/eabnelson/zo-tags/releases/latest) and run `sh install.sh`. It selects Apple silicon or Intel, verifies the archive checksum, and installs `~/.local/bin/zo-tags`. You can also build from source.
 2. Give the machine principal the workspace access you want everyone in enabled chats to use. Setup checks `zo.workspace.get`. Workspace Agent routes also need permission to list agents, send to the chosen Agent, and read the resulting message and session history.
 3. Sign in once with `zo login --profile zo-tags-setup` as the human who will own the Website. Use an account that can publish Functions and Websites and share use of this machine. Run `zo-tags setup`. If both subscriptions are signed in, the default is Claude Code. Pass `--runtime codex` to choose Codex. For multiple enrollments, add `--machine res_ID`.
-4. Open the URL printed by setup. Under **Chats**, enable a conversation after its first new message appears. Send `@zo what workspace are we in?` there. Under **Tags**, add another name or assign it a workspace Agent.
+4. Open the URL printed by setup. Under **Tags**, choose an agent and the channels where each tag works. A tag with no channels is paused. Existing tags and the initial `@zo` start with all three channels selected.
+5. On the Mac, run `zo-tags chats list` after the first new message in a conversation. Run `zo-tags chats enable ID` with its listed ID, then send `@zo what workspace are we in?`. Use `zo-tags chats disable ID` to turn it off. Conversation labels and IDs stay on the Mac.
 
 Setup runs one workspace-read probe using the selected subscription, publishes the Website, and installs a per-user LaunchAgent. The protected Website and its HTTP Function are bound to this machine. Zo sign-in gates access. The Function gets the machine-use grant on this one machine and dispatches a fixed settings command over Zo’s existing connector. The Mac needs to be online to read or change the settings. You can run `zo logout --profile zo-tags-setup` after publication. Runtime credentials come from the connector’s local token socket, independently of the publishing profile.
 

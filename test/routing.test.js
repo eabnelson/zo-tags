@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   openStore,
   administerRequest,
@@ -6,6 +10,7 @@ import {
   snapshot,
   handle,
   matchTag,
+  setChatEnabled,
 } from "../src/store.js";
 import { agentTurn, listAgents, client } from "../src/zo.js";
 import { mcpBridge } from "../src/runtime.js";
@@ -38,7 +43,7 @@ test("enabling a chat enables every participant and dispatches once per message"
   const { db, calls, replies, edit, event, run } = fixture();
   await handle(db, event(), run);
   expect(calls).toHaveLength(0);
-  edit({ op: "chat", id: "chat", enabled: true });
+  setChatEnabled(db, "chat", true);
   const peer = event({ sender: "anyone" });
   await Promise.all([handle(db, peer, run), handle(db, peer, run)]);
   await handle(db, event({ sender: "another participant" }), run);
@@ -54,12 +59,18 @@ test("enabling a chat enables every participant and dispatches once per message"
 test("routing edits and chat revocation take effect before the next reply", async () => {
   const { db, edit, event, run, replies, calls } = fixture();
   await handle(db, event(), run);
-  edit({ op: "chat", id: "chat", enabled: true });
-  edit({ op: "save", name: "zo", route: "agent:res_A" });
+  setChatEnabled(db, "chat", true);
+  edit({
+    op: "save",
+    originalName: "zo",
+    name: "zo",
+    route: "agent:res_A",
+    channels: ["iMessage"],
+  });
   await handle(db, event(), run);
   expect(calls[0][0]).toBe("agent:res_A");
   await handle(db, event(), async () => {
-    edit({ op: "chat", id: "chat", enabled: false });
+    setChatEnabled(db, "chat", false);
     return "withdrawn";
   });
   expect(replies).toHaveLength(1);
@@ -70,12 +81,12 @@ test("routing edits and chat revocation take effect before the next reply", asyn
     administerRequest(db, { op: "remove", name: "zo", revision: 0 }),
   ).toThrow();
   edit({ op: "remove", name: "zo" });
-  expect(matchTag(db, "@zo")).toBeUndefined();
+  expect(matchTag(db, "@zo", "iMessage")).toBeUndefined();
 });
 test("tag matching handles punctuation, case and word boundaries", () => {
   const { db } = fixture();
   for (const t of ["@ZO", "hey (@zo), help", "please @zo!"])
-    expect(matchTag(db, t)?.name).toBe("zo");
+    expect(matchTag(db, t, "iMessage")?.name).toBe("zo");
   for (const t of [
     "abc@zo.example",
     "@zo-more",
@@ -84,7 +95,82 @@ test("tag matching handles punctuation, case and word boundaries", () => {
     "@zo_word",
     "ü@zo",
   ])
-    expect(matchTag(db, t)).toBeUndefined();
+    expect(matchTag(db, t, "iMessage")).toBeUndefined();
+});
+test("tag edits, renames and removals apply per channel in enabled chats", async () => {
+  const { db, edit, event, run, replies } = fixture();
+  await handle(db, event(), run);
+  setChatEnabled(db, "chat", true);
+  const save = {
+    op: "save",
+    name: "review",
+    route: "agent:res_A",
+    channels: ["Slack"],
+  };
+  edit(save);
+  expect(() => edit(save)).toThrow("already exists");
+  expect(() => edit({ ...save, originalName: "zo" })).toThrow("already exists");
+  expect(() =>
+    edit({ ...save, name: "other", channels: ["unknown"] }),
+  ).toThrow();
+  expect(matchTag(db, "@review then @zo", "iMessage")?.name).toBe("zo");
+  edit({
+    ...save,
+    originalName: "review",
+    name: "draft",
+    channels: ["iMessage"],
+  });
+  expect(matchTag(db, "@review", "Slack")).toBeUndefined();
+  await handle(db, event({ text: "@draft hello" }), async () => {
+    edit({ ...save, originalName: "draft", name: "draft", channels: [] });
+    return "withdrawn";
+  });
+  expect(replies).toHaveLength(0);
+  expect(matchTag(db, "@draft", "iMessage")).toBeUndefined();
+  expect(snapshot(db)).not.toHaveProperty("chats");
+  edit({ op: "remove", name: "draft" });
+  expect(snapshot(db).tags.map((t) => t.name)).toEqual(["zo"]);
+});
+test("channel cards distinguish setup from live health and count assigned tags", () => {
+  const { db } = fixture();
+  setMeta(db, "channels", { WhatsApp: "connected", Slack: "reconnecting" });
+  setMeta(db, "channelSetup", { WhatsApp: true, Slack: true });
+  setMeta(db, "heartbeat", Date.now());
+  expect(snapshot(db).channels).toEqual([
+    { name: "iMessage", configured: false, online: false, tagCount: 1 },
+    { name: "Slack", configured: true, online: false, tagCount: 1 },
+    { name: "WhatsApp", configured: true, online: true, tagCount: 1 },
+  ]);
+  setMeta(db, "heartbeat", Date.now() - 90001);
+  expect(snapshot(db).channels.every((c) => !c.online)).toBe(true);
+});
+test("upgrading preserves old routes, disabled chats and a removed default tag", () => {
+  const dir = mkdtempSync(join(tmpdir(), "zo-tags-upgrade-"));
+  const path = join(dir, "settings.db");
+  try {
+    const old = new Database(path);
+    old.exec(`CREATE TABLE tags(name TEXT PRIMARY KEY, route TEXT NOT NULL);
+      INSERT INTO tags VALUES ('pilot','claude');
+      CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      INSERT INTO meta VALUES ('initialized','1');
+      CREATE TABLE chats(id TEXT PRIMARY KEY,channel TEXT,label TEXT,enabled INTEGER,since INTEGER);
+      INSERT INTO chats VALUES ('demo','Slack','Private',0,0)`);
+    old.close();
+    for (let i = 0; i < 2; i++) {
+      const upgraded = openStore(path, "codex");
+      expect(snapshot(upgraded).tags).toEqual([
+        {
+          name: "pilot",
+          route: "claude",
+          channels: ["iMessage", "Slack", "WhatsApp"],
+        },
+      ]);
+      expect(upgraded.query("SELECT enabled FROM chats").get().enabled).toBe(0);
+      upgraded.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 test("agent routes poll the accepted message and deliver only reply text", async () => {
   const calls = [];

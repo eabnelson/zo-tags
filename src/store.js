@@ -4,6 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 
+export const channelNames = ["iMessage", "Slack", "WhatsApp"];
+
 export const root = join(
   homedir(),
   "Library",
@@ -35,14 +37,25 @@ export function openStore(file, initialRuntime) {
     CREATE TABLE IF NOT EXISTS seen (chat TEXT, message TEXT, time INTEGER NOT NULL, PRIMARY KEY(chat,message));
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
-  if (initialRuntime)
-    db.transaction(() => {
-      if (
-        db.query("INSERT OR IGNORE INTO meta VALUES ('initialized','1')").run()
-          .changes
-      )
-        db.query("INSERT INTO tags VALUES ('zo',?)").run(initialRuntime);
-    }).immediate();
+  db.transaction(() => {
+    if (
+      !db
+        .query("PRAGMA table_info(tags)")
+        .all()
+        .some((col) => col.name === "channels")
+    )
+      db.exec(
+        `ALTER TABLE tags ADD COLUMN channels TEXT NOT NULL DEFAULT '${JSON.stringify(channelNames)}'`,
+      );
+    if (
+      initialRuntime &&
+      db.query("INSERT OR IGNORE INTO meta VALUES ('initialized','1')").run()
+        .changes
+    )
+      db.query("INSERT INTO tags(name,route) VALUES ('zo',?)").run(
+        initialRuntime,
+      );
+  }).immediate();
   return db;
 }
 export function setMeta(db, key, value) {
@@ -55,18 +68,44 @@ export function getMeta(db, key, fallback) {
   const row = db.query("SELECT value FROM meta WHERE key=?").get(key);
   return row ? JSON.parse(row.value) : fallback;
 }
+export function listChats(db) {
+  return db
+    .query(
+      "SELECT id,channel,label,enabled FROM chats ORDER BY enabled DESC,label",
+    )
+    .all();
+}
+export function setChatEnabled(db, id, enabled) {
+  if (
+    !db
+      .query("UPDATE chats SET enabled=?,since=? WHERE id=?")
+      .run(+enabled, Date.now(), id).changes
+  )
+    throw Error("Unknown conversation. Use zo-tags chats list.");
+}
 export function snapshot(db) {
+  const heartbeat = getMeta(db, "heartbeat", 0);
+  const health = getMeta(db, "channels", {});
+  const setup = getMeta(db, "channelSetup", {});
+  const tags = db
+    .query("SELECT name,route,channels FROM tags ORDER BY name")
+    .all()
+    .map((tag) => ({ ...tag, channels: JSON.parse(tag.channels) }));
   return {
-    tags: db.query("SELECT name,route FROM tags ORDER BY name").all(),
-    chats: db
-      .query(
-        "SELECT id,channel,label,enabled FROM chats ORDER BY enabled DESC,label",
-      )
-      .all(),
-    channels: getMeta(db, "channels", {}),
+    tags,
+    channels: channelNames.map((name) => {
+      const detail = health[name] || "Waiting for service";
+      const listening = ["listening", "connected"].includes(detail);
+      return {
+        name,
+        configured: setup[name] ?? listening,
+        online: Date.now() - heartbeat < 90000 && listening,
+        tagCount: tags.filter((tag) => tag.channels.includes(name)).length,
+      };
+    }),
     runtimes: getMeta(db, "runtimes", []),
     agents: getMeta(db, "agents", []),
-    heartbeat: getMeta(db, "heartbeat", 0),
+    heartbeat,
     revision: getMeta(db, "revision", 0),
   };
 }
@@ -76,45 +115,65 @@ export function administerRequest(db, request) {
       if (request.revision !== getMeta(db, "revision", 0))
         throw Error("Settings changed. Refresh and try again.");
       const name = request.name;
-      if (request.op === "chat") {
+      if (typeof name !== "string" || !/^[a-z0-9_-]{1,32}$/.test(name))
+        throw Error("Use 1–32 letters, numbers, underscores or hyphens.");
+      if (request.op === "remove")
+        db.query("DELETE FROM tags WHERE name=?").run(name);
+      else if (request.op === "save") {
+        const routes = [
+          ...getMeta(db, "runtimes", []),
+          ...getMeta(db, "agents", []).map((a) => "agent:" + a.id),
+        ];
+        const original =
+          typeof request.originalName === "string"
+            ? db
+                .query("SELECT route FROM tags WHERE name=?")
+                .get(request.originalName)
+            : null;
+        if (request.originalName !== undefined && !original)
+          throw Error("That tag no longer exists. Refresh and try again.");
         if (
-          typeof request.enabled !== "boolean" ||
-          typeof request.id !== "string" ||
-          !db
-            .query("UPDATE chats SET enabled=?,since=? WHERE id=?")
-            .run(+request.enabled, Date.now(), request.id).changes
+          !routes.includes(request.route) &&
+          !(original && original.route === request.route)
         )
-          throw Error("Unknown conversation");
-      } else {
-        if (typeof name !== "string" || !/^[a-z0-9_-]{1,32}$/.test(name))
-          throw Error("Use 1–32 letters, numbers, underscores or hyphens.");
-        if (request.op === "remove")
-          db.query("DELETE FROM tags WHERE name=?").run(name);
-        else if (request.op === "save") {
-          const routes = [
-            ...getMeta(db, "runtimes", []),
-            ...getMeta(db, "agents", []).map((a) => "agent:" + a.id),
-          ];
-          if (!routes.includes(request.route))
-            throw Error("Choose an available runtime or workspace agent.");
-          db.query("INSERT OR REPLACE INTO tags VALUES (?,?)").run(
+          throw Error("Choose an available runtime or workspace agent.");
+        const channels = request.channels;
+        if (
+          !Array.isArray(channels) ||
+          channels.some((ch) => !channelNames.includes(ch))
+        )
+          throw Error("Choose channels from iMessage, Slack and WhatsApp.");
+        const selected = JSON.stringify(
+          channelNames.filter((ch) => channels.includes(ch)),
+        );
+        if (
+          request.originalName !== name &&
+          db.query("SELECT 1 FROM tags WHERE name=?").get(name)
+        )
+          throw Error("That tag already exists.");
+        if (request.originalName !== undefined)
+          db.query(
+            "UPDATE tags SET name=?,route=?,channels=? WHERE name=?",
+          ).run(name, request.route, selected, request.originalName);
+        else
+          db.query("INSERT INTO tags(name,route,channels) VALUES (?,?,?)").run(
             name,
             request.route,
+            selected,
           );
-        } else throw Error("Unknown settings action");
-      }
+      } else throw Error("Unknown settings action");
       setMeta(db, "revision", request.revision + 1);
     })
     .immediate();
 }
-export function matchTag(db, text) {
+export function matchTag(db, text, channel) {
   for (const hit of text.matchAll(
     /(?:^|[^\p{L}\p{N}_@.\-])@([a-z0-9_-]{1,32})(?![\p{L}\p{N}_-])/giu,
   )) {
     const tag = db
       .query("SELECT * FROM tags WHERE name=?")
       .get(hit[1].toLowerCase());
-    if (tag) return tag;
+    if (tag && JSON.parse(tag.channels).includes(channel)) return tag;
   }
 }
 const replyPrefix = "Zo Tags · @";
@@ -135,7 +194,7 @@ export async function handle(db, event, run) {
     db
       .query("SELECT 1 FROM chats WHERE id=? AND enabled=1 AND since<=?")
       .get(id, time);
-  const tag = enabled() && matchTag(db, text);
+  const tag = enabled() && matchTag(db, text, channel);
   if (
     !tag ||
     !db
@@ -153,8 +212,10 @@ export async function handle(db, event, run) {
   if (
     enabled() &&
     db
-      .query("SELECT 1 FROM tags WHERE name=? AND route=?")
-      .get(tag.name, tag.route)
+      .query(
+        "SELECT 1 FROM tags,json_each(tags.channels) WHERE name=? AND route=? AND json_each.value=?",
+      )
+      .get(tag.name, tag.route, channel)
   ) {
     await reply(replyPrefix + tag.name + "\n" + answer.slice(0, 3700));
   }

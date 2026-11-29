@@ -1,287 +1,429 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  />
-  <title>Zo Tags</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #f6f5f0;
-      --fg: #222821;
-      --line: #b9c0b4;
-      --accent: #254f3f;
-      --paper: #fffefa;
-    }
-    @media (prefers-color-scheme: dark) {
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zo Tags</title>
+    <style>
       :root {
-        --bg: #17201d;
-        --fg: #e8eae2;
-        --line: #54665e;
-        --accent: #a8d3b9;
-        --paper: #222c28;
+        color-scheme: light dark;
+        --bg: #f7f8f4;
+        --ink: #1d2a25;
+        --sub: #55625a;
+        --surface: #fff;
+        --line: #cdd4ca;
+        --accent: #275c46;
+        --tint: #e7efe7;
       }
-    }
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: auto;
-      max-width: 850px;
-      padding: clamp(22px, 5vw, 60px);
-      background: var(--bg);
-      color: var(--fg);
-      font:
-        16px/1.5 "Inter",
-        system-ui,
-        sans-serif;
-    }
-    header,
-    .row,
-    .bar,
-    form {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    header,
-    .row,
-    .bar {
-      justify-content: space-between;
-    }
-    header {
-      border-bottom: 2px solid var(--accent);
-      padding-bottom: 14px;
-    }
-    h1,
-    h2,
-    p {
-      margin: 0;
-    }
-    h1 {
-      font-size: clamp(38px, 7vw, 60px);
-      letter-spacing: -0.065em;
-      font-weight: 600;
-    }
-    h2 {
-      font-size: 22px;
-      letter-spacing: -0.035em;
-    }
-    section {
-      margin: 32px 0;
-    }
-    .row {
-      padding: 12px 0;
-      border-bottom: 1px solid var(--line);
-    }
-    form {
-      margin: 14px 0;
-    }
-    button,
-    select,
-    input {
-      font: inherit;
-      color: inherit;
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 5px;
-      padding: 6px 10px;
-    }
-    button {
-      cursor: pointer;
-    }
-    button:disabled {
-      cursor: wait;
-      opacity: 0.55;
-    }
-    .primary {
-      background: var(--accent);
-      color: var(--bg);
-    }
-    small {
-      display: block;
-      opacity: 0.78;
-    }
-    code {
-      font-size: 16px;
-    }
-    input[name="name"] {
-      width: 12em;
-    }
-    #notice {
-      color: var(--accent);
-      margin-top: 12px;
-    }
-    .channel {
-      font-weight: 600;
-    }
-    .tools {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .row > div:first-child {
-      overflow-wrap: anywhere;
-    }
-  </style>
-  <header>
-    <h1>Zo Tags</h1>
-    <button id="refresh">Refresh</button>
-  </header>
-  <p role="status" id="notice">Connecting to your machine…</p>
-  <main hidden>
-    <section>
-      <h2>Machine</h2>
-      <p id="machine"></p>
-      <small id="channels"></small>
-    </section>
-    <section>
-      <h2>Tags</h2>
-      <div id="tags"></div>
-      <form id="add">
-        <input
-          name="name"
-          aria-label="New tag name"
-          placeholder="@research"
-          required
-          pattern="@?[a-zA-Z0-9_-]{1,32}"
-        /><select id="route" aria-label="Route for new tag"></select
-        ><button class="primary">Add tag</button>
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #151c19;
+          --ink: #edf0e8;
+          --sub: #a5b3a9;
+          --surface: #1e2822;
+          --line: #3a4940;
+          --accent: #acdec1;
+          --tint: #2a3c30;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 960px;
+        padding: clamp(20px, 5vw, 62px);
+        color: var(--ink);
+        background: var(--bg);
+        font:
+          16px/1.5 Inter,
+          system-ui,
+          sans-serif;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(38px, 7vw, 58px);
+        letter-spacing: -0.065em;
+        line-height: 1.15;
+      }
+      h2 {
+        font-size: 1.3rem;
+        letter-spacing: -0.035em;
+      }
+      header,
+      .heading,
+      .actions,
+      .channel-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      header {
+        border-bottom: 2px solid var(--accent);
+        padding-bottom: 20px;
+      }
+      section {
+        margin-top: 32px;
+      }
+      .heading {
+        margin-bottom: 14px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 7px 12px;
+        background: var(--surface);
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      .primary {
+        color: var(--bg);
+        background: var(--accent);
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+      .tag {
+        display: grid;
+        grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.4fr) auto;
+        align-items: center;
+        gap: 12px;
+        border-top: 1px solid var(--line);
+        padding: 15px 0;
+      }
+      .tag strong {
+        font-family: ui-monospace, monospace;
+        overflow-wrap: anywhere;
+      }
+      small {
+        display: block;
+        color: var(--sub);
+        font-size: 0.86rem;
+      }
+      #channels {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .channel {
+        padding: 16px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .channel-title {
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .online {
+        color: var(--accent);
+      }
+      .online::before,
+      .offline::before {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        margin-right: 5px;
+      }
+      .offline {
+        color: var(--sub);
+      }
+      #notice:not(:empty),
+      #error:not(:empty) {
+        padding-top: 12px;
+      }
+      dialog {
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        width: min(420px, 94vw);
+        padding: 24px;
+      }
+      dialog::backdrop {
+        background: #09120dc0;
+      }
+      label.field {
+        display: grid;
+        gap: 5px;
+        margin: 15px 0;
+      }
+      fieldset {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin: 16px 0;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      fieldset label {
+        white-space: nowrap;
+      }
+      .actions {
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 620px) {
+        #channels {
+          grid-template-columns: 1fr;
+        }
+        .tag {
+          grid-template-columns: 1fr auto;
+        }
+        .tag .route {
+          grid-column: 1;
+          grid-row: auto;
+        }
+        .tag .actions {
+          grid-column: 2;
+          grid-row: span 2 / 3;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Zo Tags</h1>
+      <button id="refresh">Refresh</button>
+    </header>
+    <p id="notice" role="status">Connecting to your machine…</p>
+    <main>
+      <section aria-labelledby="tag-heading">
+        <div class="heading">
+          <h2 id="tag-heading">Tags</h2>
+          <button class="primary" id="add" disabled>Add tag</button>
+        </div>
+        <div id="tags"></div>
+      </section>
+      <section aria-labelledby="channel-heading">
+        <div class="heading"><h2 id="channel-heading">Channels</h2></div>
+        <div id="channels"></div>
+      </section>
+    </main>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <form id="form">
+        <h2 id="editor-title">Add tag</h2>
+        <label class="field"
+          >Tag name<input
+            name="name"
+            placeholder="@research"
+            required
+            pattern="@?[a-zA-Z0-9_\-]{1,32}"
+            autocomplete="off"
+        /></label>
+        <label class="field"
+          >Agent<select name="route" aria-label="Agent" required></select
+        ></label>
+        <fieldset>
+          <legend>Channels</legend>
+          <div id="checks"></div>
+        </fieldset>
+        <div class="actions">
+          <button type="button" id="cancel">Cancel</button
+          ><button id="save" class="primary">Save tag</button>
+        </div>
+        <p id="error" role="alert"></p>
       </form>
-    </section>
-    <section>
-      <h2>Chats</h2>
-      <p>Everyone in an enabled chat can use your tags.</p>
-      <div id="chats"></div>
-    </section>
-  </main>
-  <script>
-    const el = (id) => document.getElementById(id),
-      node = (tag, text) =>
+    </dialog>
+    <script>
+      const el = (id) => document.getElementById(id);
+      const node = (tag, text) =>
         Object.assign(document.createElement(tag), { textContent: text });
-    let state,
-      busy = false;
-    function button(label, fn) {
-      const b = node("button", label);
-      b.onclick = fn;
-      return b;
-    }
-    function choices(sel, route) {
-      const routes = [
-        ...state.runtimes.map((r) => [
-          r,
-          r === "claude" ? "Claude Code + Zo MCP" : "Codex + Zo MCP",
-        ]),
-        ...state.agents.map((a) => [
-          "agent:" + a.id,
-          a.name + " · workspace agent",
-        ]),
-      ];
-      if (route && !routes.some(([v]) => v === route))
-        routes.push([route, route + " (unavailable)"]);
-      sel.replaceChildren(
-        ...routes.map(([v, t]) => new Option(t, v, false, v === route)),
-      );
-    }
-    function render() {
-      document.querySelector("main").hidden = false;
-      el("machine").textContent =
-        state.machine +
-        " · " +
-        (Date.now() - state.heartbeat < 90000
-          ? "Sidecar online"
-          : "Sidecar offline");
-      el("channels").textContent = Object.entries(state.channels)
-        .map(([k, v]) => k + " · " + v)
-        .join("  /  ");
-      choices(el("route"));
-      el("tags").replaceChildren();
-      el("chats").replaceChildren();
-      for (const tag of state.tags) {
-        const row = node("div", ""),
-          tools = node("div", ""),
-          sel = node("select", "");
-        row.className = "row";
-        tools.className = "tools";
-        choices(sel, tag.route);
-        sel.setAttribute("aria-label", "Route for @" + tag.name);
-        sel.onchange = () =>
-          action({ op: "save", name: tag.name, route: sel.value });
-        tools.append(
-          sel,
-          button("Remove", () => action({ op: "remove", name: tag.name })),
-        );
-        row.append(node("code", "@" + tag.name), tools);
-        el("tags").append(row);
+      const names = ["iMessage", "Slack", "WhatsApp"];
+      const form = el("form"),
+        editor = el("editor");
+      let state,
+        originalName,
+        editRevision,
+        busy = false,
+        reachable = false;
+      function routes() {
+        return [
+          ...state.runtimes.map((r) => [
+            r,
+            r === "claude" ? "Claude Code · local" : "Codex · local",
+          ]),
+          ...state.agents.map((a) => ["agent:" + a.id, a.name + " · Zo agent"]),
+        ];
       }
-      if (!state.chats.length)
-        el("chats").append(
-          node(
-            "small",
-            "Chats appear when a new message arrives. In Slack, invite the Zo Tags app to the channel first.",
+      function renderChannels() {
+        el("channels").replaceChildren(
+          ...names.map((name) => {
+            const channel = state?.channels.find((c) => c.name === name);
+            const card = node("div", ""),
+              title = node("div", "");
+            card.className = "channel";
+            title.className = "channel-title";
+            const online =
+              reachable &&
+              Date.now() - state?.heartbeat < 90000 &&
+              channel?.online;
+            const status = node(
+              "small",
+              !state && !reachable && busy
+                ? "Checking…"
+                : online
+                  ? "Online"
+                  : "Offline",
+            );
+            status.className = online ? "online" : "offline";
+            title.append(node("strong", name), status);
+            card.append(title);
+            if (channel)
+              card.append(
+                node(
+                  "small",
+                  (channel.configured ? "Set up" : "Setup needed") +
+                    " · " +
+                    channel.tagCount +
+                    (channel.tagCount === 1 ? " tag" : " tags"),
+                ),
+              );
+            return card;
+          }),
+        );
+      }
+      function tagButton(label, handler) {
+        const b = node("button", label);
+        b.onclick = handler;
+        b.disabled = !reachable;
+        return b;
+      }
+      function render() {
+        renderChannels();
+        el("add").disabled = !reachable || !state;
+        el("tags").replaceChildren();
+        if (!state) return;
+        const routeNames = new Map(routes());
+        for (const tag of state.tags) {
+          const row = node("div", ""),
+            route = node(
+              "div",
+              routeNames.get(tag.route) || tag.route + " (unavailable)",
+            );
+          row.className = "tag";
+          route.className = "route";
+          route.append(
+            node("small", tag.channels.join(" · ") || "No channels"),
+          );
+          const actions = node("div", "");
+          actions.className = "actions";
+          actions.append(
+            tagButton("Edit", () => edit(tag)),
+            tagButton("Remove", () => {
+              if (confirm("Remove @" + tag.name + "?"))
+                action({
+                  op: "remove",
+                  name: tag.name,
+                  revision: state.revision,
+                });
+            }),
+          );
+          row.append(node("strong", "@" + tag.name), route, actions);
+          el("tags").append(row);
+        }
+        if (!state.tags.length)
+          el("tags").append(node("small", "No tags yet."));
+      }
+      function edit(tag) {
+        if (busy) return;
+        originalName = tag?.name;
+        editRevision = state.revision;
+        el("editor-title").textContent = tag ? "Edit @" + tag.name : "Add tag";
+        form.elements.name.value = tag ? "@" + tag.name : "";
+        const choices = routes();
+        if (tag && !choices.some(([id]) => id === tag.route))
+          choices.push([tag.route, tag.route + " (unavailable)"]);
+        form.elements.route.replaceChildren(
+          ...choices.map(
+            ([id, label]) => new Option(label, id, false, id === tag?.route),
           ),
         );
-      for (const chat of state.chats) {
-        const row = node("div", ""),
-          name = node("div", chat.label);
-        row.className = "row";
-        name.append(node("small", chat.channel));
-        row.append(
-          name,
-          button(chat.enabled ? "Disable" : "Enable", () =>
-            action({ op: "chat", id: chat.id, enabled: !chat.enabled }),
-          ),
+        el("checks").replaceChildren(
+          ...names.map((name) => {
+            const label = node("label", ""),
+              input = document.createElement("input");
+            input.type = "checkbox";
+            input.name = "channel";
+            input.value = name;
+            input.checked = tag
+              ? tag.channels.includes(name)
+              : state.channels.some((c) => c.name === name && c.configured);
+            label.append(input, name);
+            return label;
+          }),
         );
-        el("chats").append(row);
+        el("error").textContent = "";
+        editor.showModal();
       }
-    }
-    async function action(payload) {
-      if (busy) return;
-      busy = true;
-      document
-        .querySelectorAll("button,select,input")
-        .forEach((n) => (n.disabled = true));
-      try {
-        const res = await fetch("/settings", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Tags-Request": "1",
-          },
-          body: JSON.stringify({ ...payload, revision: state?.revision }),
+      async function action(payload) {
+        if (busy) return;
+        busy = true;
+        el("refresh").disabled = el("save").disabled = true;
+        try {
+          const res = await fetch("/settings", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Tags-Request": "1",
+            },
+            body: JSON.stringify(payload),
+          });
+          if (res.status === 401)
+            throw Error("Reload this page to sign in again.");
+          const data = await res.json();
+          if (!res.ok)
+            throw Error(data.error || "Could not reach your machine.");
+          state = data;
+          reachable = true;
+          if (editor.open) editor.close();
+          el("notice").textContent = payload.op === "list" ? "" : "Saved.";
+        } catch (error) {
+          if (payload.op === "list") reachable = false;
+          (editor.open ? el("error") : el("notice")).textContent =
+            error.message;
+        } finally {
+          busy = false;
+          el("refresh").disabled = el("save").disabled = false;
+          render();
+        }
+      }
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        action({
+          op: "save",
+          name: form.elements.name.value.replace(/^@/, "").toLowerCase(),
+          originalName,
+          route: form.elements.route.value,
+          channels: new FormData(form).getAll("channel"),
+          revision: editRevision,
         });
-        if (res.status === 401)
-          throw Error("Your Zo sign-in expired. Reload this page.");
-        const data = await res.json();
-        if (!res.ok) throw Error(data.error || "Unable to reach the machine.");
-        state = data;
-        render();
-        el("notice").textContent = payload.op === "list" ? "" : "Saved";
-        return true;
-      } catch (e) {
-        if (state) render();
-        el("notice").textContent = e.message;
-      } finally {
-        busy = false;
-        document
-          .querySelectorAll("button,select,input")
-          .forEach((n) => (n.disabled = false));
-      }
-    }
-    el("refresh").onclick = () => action({ op: "list" });
-    el("add").onsubmit = async (e) => {
-      e.preventDefault();
-      const form = e.target;
-      const name = form.elements.name.value.replace(/^@/, "").toLowerCase();
-      if (state.tags.some((t) => t.name === name)) {
-        el("notice").textContent = "That tag already exists.";
-        return;
-      }
-      if (await action({ op: "save", name, route: el("route").value }))
-        form.reset();
-    };
-    action({ op: "list" });
-  </script>
+      };
+      el("cancel").onclick = () => editor.close();
+      el("add").onclick = () => edit();
+      el("refresh").onclick = () => action({ op: "list" });
+      setInterval(() => {
+        if (!document.hidden && !editor.open && !busy) action({ op: "list" });
+      }, 30000);
+      action({ op: "list" });
+      renderChannels();
+    </script>
+  </body>
 </html>

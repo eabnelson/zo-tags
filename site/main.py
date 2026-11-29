@@ -43,7 +43,7 @@ async def app(scope, receive, send):
             break
     try:
         payload = json.loads(body)
-        if not isinstance(payload, dict) or payload.get("op") not in ("list", "save", "remove", "chat"):
+        if not isinstance(payload, dict) or payload.get("op") not in ("list", "save", "remove"):
             raise ValueError()
     except (ValueError, UnicodeError):
         return await respond(send, 400, {"error": "Invalid settings request."})
@@ -52,7 +52,7 @@ async def app(scope, receive, send):
     if not re.fullmatch(r"res_[a-zA-Z0-9]+", MACHINE):
         return await respond(send, 500, {"error": "Invalid machine binding."})
     encoded = base64.urlsafe_b64encode(body).decode("ascii")
-    cmd = f'"$HOME/.local/share/zo-tags/zo-tags" admin {MACHINE} {encoded}'
+    cmd = f'"$HOME/.local/share/zo-tags/zo-tags" tag-admin {MACHINE} {encoded}'
     try:
         result = ctx.zo.request("POST", "/zo-system-api/v1/invoke", json_body={
             "action": "zo.machine.exec", "options": {"version": 1},

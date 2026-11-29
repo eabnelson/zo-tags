@@ -19,6 +19,8 @@ import {
   setMeta,
   snapshot,
   administerRequest,
+  listChats,
+  setChatEnabled,
 } from "./store.js";
 import { identity, client, agentTurn, listAgents } from "./zo.js";
 import { subscriptions, localTurn, command } from "./runtime.js";
@@ -36,10 +38,11 @@ const verb = argv[0] || "help";
 const option = (k) =>
   argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined;
 const installed = join(homedir(), ".local", "share", "zo-tags", "zo-tags");
-const help = `Zo Tags 0.1.1
+const help = `Zo Tags 0.2.0
   zo-tags setup [--machine res_ID] [--runtime claude|codex] [--profile NAME]
   zo-tags connect whatsapp|slack [--machine res_ID]
   zo-tags status [--machine res_ID]
+  zo-tags chats list|enable ID|disable ID [--machine res_ID]
   zo-tags start|stop [--machine res_ID]
 
 Setup uses an active Zo machine enrollment and an authorized Zo CLI profile
@@ -65,7 +68,7 @@ async function machineId() {
   );
 }
 function publicState(db, id) {
-  return { ...snapshot(db), machine: id };
+  return db.transaction(() => ({ ...snapshot(db), machine: id }))();
 }
 function service(id) {
   const label = "com.eabnelson.zo-tags." + id;
@@ -131,7 +134,12 @@ async function daemon(db, id, dir, binding) {
     key = getMeta(db, "referenceKey"),
     health = {};
   if (!key) throw Error("Run setup before starting the service.");
-  const status = (channel, value) => {
+  const setup = getMeta(db, "channelSetup", {});
+  const status = (channel, value, configured) => {
+    if (configured !== undefined && setup[channel] !== configured) {
+      setup[channel] = configured;
+      setMeta(db, "channelSetup", setup);
+    }
     health[channel] = value;
     setMeta(db, "channels", health);
   };
@@ -148,9 +156,10 @@ async function daemon(db, id, dir, binding) {
       let sub;
       try {
         status(name, "starting");
-        sub = await open((v) => status(name, v));
+        sub = await open((v, configured) => status(name, v, configured));
         closeHandlers.add(sub);
         await sub.terminated;
+        status(name, "disconnected");
       } catch (error) {
         status(name, error.message);
       } finally {
@@ -196,14 +205,26 @@ async function daemon(db, id, dir, binding) {
 }
 async function main() {
   if (["help", "--help", "-h", "--version"].includes(verb))
-    return console.log(verb === "--version" ? "0.1.1" : help);
+    return console.log(verb === "--version" ? "0.2.0" : help);
   if (process.platform !== "darwin")
     throw Error("The first Zo Tags release supports macOS.");
-  const id = verb === "admin" ? argv[1] : await machineId();
+  const admin = verb === "tag-admin" || verb === "admin";
+  const id = admin ? argv[1] : await machineId();
   const dir = directory(id),
     file = join(dir, "settings.db");
   const db = openStore(file);
-  if (verb === "admin") {
+  if (verb === "chats") {
+    const action = argv[1];
+    if (action === "list")
+      return console.log(JSON.stringify(listChats(db), null, 2));
+    if (!["enable", "disable"].includes(action) || !argv[2])
+      throw Error("Use chats list, chats enable ID, or chats disable ID.");
+    setChatEnabled(db, argv[2], action === "enable");
+    return console.log(
+      action === "enable" ? "Chat enabled." : "Chat disabled.",
+    );
+  }
+  if (admin) {
     try {
       const request = JSON.parse(Buffer.from(argv[2], "base64url").toString());
       if (request.op !== "list") administerRequest(db, request);
@@ -218,6 +239,8 @@ async function main() {
       JSON.stringify(
         {
           ...publicState(db, id),
+          channelDetails: getMeta(db, "channels", {}),
+          chats: listChats(db),
           website: getMeta(db, "publication", {}).hostname,
         },
         null,

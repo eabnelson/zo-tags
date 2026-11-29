@@ -30,12 +30,13 @@ class Website(unittest.IsolatedAsyncioTestCase):
     async def test_website_loads_without_waking_machine(self):
         status, body, calls = await self.call("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn(b"Everyone in an enabled chat", body)
+        self.assertIn(b'id="channels"', body)
+        self.assertNotIn(b'id="chats"', body)
         self.assertEqual(calls, [])
 
     async def test_only_authenticated_settings_requests_reach_machine(self):
         for opts, status in [({"visitor": None}, 403), ({"headers": [(b"content-type", b"application/json")]}, 403), ({"body": b"{}"}, 400),
-                             ({"body": b"x" * 2050}, 413), ({"path": "/elsewhere"}, 404)]:
+                             ({"body": b'{"op":"chat"}'}, 400), ({"body": b"x" * 2050}, 413), ({"path": "/elsewhere"}, 404)]:
             result = await self.call(**opts)
             self.assertEqual((result[0], result[2]), (status, []))
 
@@ -56,5 +57,5 @@ class Website(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(action["action"], "zo.machine.exec")
         self.assertEqual(action["input"]["machine_id"], "res_Test")
         cmd = action["input"]["command"]
-        self.assertEqual(cmd.split()[:-1], ['"$HOME/.local/share/zo-tags/zo-tags"', "admin", "res_Test"])
+        self.assertEqual(cmd.split()[:-1], ['"$HOME/.local/share/zo-tags/zo-tags"', "tag-admin", "res_Test"])
         self.assertEqual(base64.urlsafe_b64decode(cmd.split()[-1]), body)
