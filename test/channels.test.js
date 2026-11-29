@@ -1,12 +1,10 @@
-import { test, expect, mock } from "bun:test";
+import { test, expect, mock, spyOn } from "bun:test";
 import { EventEmitter } from "node:events";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("all transports retain the observed reply destination and suppress echoes", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "zo-tags-channels-")),
-    path = process.env.PATH;
+  const dir = tmpdir();
   const callbacks = {},
     sends = [],
     received = [];
@@ -45,11 +43,11 @@ test("all transports retain the observed reply destination and suppress echoes",
     },
   }));
   const original = globalThis.fetch;
+  const lookup = spyOn(Bun, "which").mockImplementation((name) =>
+    ["imsg", "wacli"].includes(name) ? join(dir, name) : null,
+  );
   const methods = [];
   try {
-    for (const bin of ["imsg", "wacli"])
-      await writeFile(join(dir, bin), "#!/bin/sh\n", { mode: 0o755 });
-    process.env.PATH = dir + ":" + path;
     globalThis.fetch = async (url, init) => {
       const method = String(url).split("/").pop(),
         args = JSON.parse(init.body);
@@ -125,7 +123,6 @@ test("all transports retain the observed reply destination and suppress echoes",
     });
   } finally {
     globalThis.fetch = original;
-    process.env.PATH = path;
-    await rm(dir, { recursive: true, force: true });
+    lookup.mockRestore();
   }
 });
