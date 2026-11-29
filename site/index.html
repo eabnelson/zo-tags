@@ -449,12 +449,20 @@
         editRevision,
         busy = false,
         reachable = false;
+      function machineRoute(id, unavailable = false) {
+        return {
+          name: id === "claude" ? "Claude Code" : "Codex",
+          source: state.machineName + (unavailable ? " · Unavailable" : ""),
+        };
+      }
+      function unavailableRoute(id) {
+        return id === "claude" || id === "codex"
+          ? machineRoute(id, true)
+          : { name: id, source: "Unavailable" };
+      }
       function routes() {
         return [
-          ...state.runtimes.map((r) => [
-            r,
-            { name: r === "claude" ? "Claude Code" : "Codex", source: "Local" },
-          ]),
+          ...state.runtimes.map((r) => [r, machineRoute(r)]),
           ...state.agents.map((a) => [
             "agent:" + a.id,
             { name: a.name, source: "Zo agent" },
@@ -514,10 +522,10 @@
           row.onclick = () => edit(tag);
           const name = node("span", "@" + tag.name);
           name.className = "tag-name";
-          const label = routeNames.get(tag.route);
-          const route = node("span", label?.name || tag.route);
+          const label = routeNames.get(tag.route) || unavailableRoute(tag.route);
+          const route = node("span", label.name);
           route.className = "route";
-          route.append(node("small", label?.source || "Unavailable"));
+          route.append(node("small", label.source));
           const channels = node("span", tag.channels.join(", ") || "Paused");
           channels.className = "assignments";
           const arrow = node("span", "›");
@@ -536,7 +544,7 @@
         form.elements.name.value = tag ? "@" + tag.name : "";
         const choices = routes();
         if (tag && !choices.some(([id]) => id === tag.route))
-          choices.push([tag.route, { name: tag.route, source: "Unavailable" }]);
+          choices.push([tag.route, unavailableRoute(tag.route)]);
         form.elements.route.replaceChildren(
           ...choices.map(
             ([id, label]) =>

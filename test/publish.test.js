@@ -29,6 +29,9 @@ test("publication builds a bound Function and resumes after a route publish fail
     async call(action, input) {
       calls.push({ action, input });
       switch (action) {
+        case "zo.machine.get":
+          expect(input).toEqual({ machine_id: binding.machine_id });
+          return { display_name: 'Studio "$&" Mac' };
         case "zo.function.create":
           return { id: "fn" };
         case "zo.grant.create_own":
@@ -93,6 +96,9 @@ test("publication builds a bound Function and resumes after a route publish fail
       "url(data:font/woff2;base64,d09GMg",
     );
     expect(strFromU8(source["main.py"])).toContain('MACHINE = "res_Test"');
+    expect(strFromU8(source["main.py"])).toContain(
+      "MACHINE_NAME = " + JSON.stringify('Studio "$&" Mac'),
+    );
     const page = strFromU8(source["index.html"]);
     expect(page).toContain("<title>zo-tags</title>");
     const icons = [

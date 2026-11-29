@@ -38,7 +38,10 @@ export async function publish(db, api, binding) {
     Object.assign(state, changes);
     setMeta(db, "publication", state);
   }
-  const source = main.replace('"__MACHINE_ID__"', JSON.stringify(machine_id));
+  const machine = await api.call("zo.machine.get", { machine_id });
+  const source = main
+    .replace('"__MACHINE_ID__"', JSON.stringify(machine_id))
+    .replace('"__MACHINE_NAME__"', () => JSON.stringify(machine.display_name));
   const font = Buffer.from(await Bun.file(inter).arrayBuffer()).toString(
     "base64",
   );

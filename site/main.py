@@ -6,6 +6,7 @@ import re
 
 ROOT = Path(__file__).parent
 MACHINE = "__MACHINE_ID__"
+MACHINE_NAME = "__MACHINE_NAME__"
 
 
 async def respond(send, status, data, mime=b"application/json"):
@@ -63,6 +64,8 @@ async def app(scope, receive, send):
         if result["exit_code"] != 0:
             raise ValueError("unavailable")
         data = json.loads(result["stdout"])
+        if "error" not in data:
+            data["machineName"] = MACHINE_NAME
     except Exception:
         return await respond(send, 503, {"error": "Machine unavailable. Check its Zo connection and the Website Function’s machine grant."})
     return await respond(send, 409 if "error" in data else 200, data)

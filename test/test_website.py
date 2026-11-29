@@ -10,6 +10,7 @@ spec = importlib.util.spec_from_file_location("website", Path(__file__).parents[
 website = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(website)
 website.MACHINE = "res_Test"
+website.MACHINE_NAME = "Studio Mac"
 
 
 class Website(unittest.IsolatedAsyncioTestCase):
@@ -48,6 +49,7 @@ class Website(unittest.IsolatedAsyncioTestCase):
                    if not k.lower().startswith(b"x-zo-")]
         status, body, _ = await self.call(headers=headers)
         self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["machineName"], "Studio Mac")
 
     async def test_fixed_command_preserves_data(self):
         body = json.dumps({"op":"save","name":"sample","route":"agent:res_A","revision":0}).encode()
