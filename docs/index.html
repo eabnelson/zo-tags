@@ -26,7 +26,7 @@
       p { margin: 22px auto 26px; max-width: 38ch; color: #565b5b; }
       nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; }
       a { color: inherit; text-underline-offset: 3px; }
-      #workspace { color: white; background: #232525; border-radius: 8px; padding: 9px 16px; text-decoration: none; }
+      .primary { color: white; background: #232525; border-radius: 8px; padding: 9px 16px; text-decoration: none; }
       a:focus-visible { outline: 3px solid #234f97; outline-offset: 4px; }
     </style>
   </head>
@@ -35,17 +35,9 @@
       <h1><img src="https://raw.githubusercontent.com/eabnelson/zo-tags/v0.2.10/site/at-sign.svg" alt="">Zo Tags</h1>
       <p>Use tags in iMessage, Slack and WhatsApp to talk to agents in your Zo workspace.</p>
       <nav aria-label="Zo Tags links">
-        <a id="workspace" hidden>Open workspace</a>
-        <a href="https://github.com/eabnelson/zo-tags">Get Zo Tags</a>
+        <a class="primary" href="https://github.com/eabnelson/zo-tags">GitHub</a>
+        <a href="https://github.com/eabnelson/zo-tags#install-on-a-connected-mac">Setup instructions</a>
       </nav>
     </main>
-    <script>
-      const host = location.hash.slice(1);
-      if (/^zo-tags(?:-[a-z0-9-]+)?\.zo\.site$/.test(host)) {
-        const link = document.getElementById("workspace");
-        link.href = "https://" + host + "/";
-        link.hidden = false;
-      }
-    </script>
   </body>
 </html>
