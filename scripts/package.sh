@@ -6,7 +6,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp LICENSE README.md slack-manifest.json "$stage"
 # Carry upstream notices with the compiled JavaScript dependencies.
-mkdir -p "$stage/licenses"
+cp -R licenses "$stage/licenses"
 bun scripts/licenses.js "$stage/licenses"
 for arch in arm64 x64; do
   bun build src/cli.js --compile --target="bun-darwin-$arch" --outfile "$stage/zo-tags"
