@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zo Tags</title>
+    <meta name="description" content="Use tags in iMessage, Slack and WhatsApp to talk to agents in your Zo workspace.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Zo Tags">
+    <meta property="og:description" content="Use tags in iMessage, Slack and WhatsApp to talk to agents in your Zo workspace.">
+    <meta property="og:url" content="https://eabnelson.github.io/zo-tags/">
+    <meta property="og:image" content="https://raw.githubusercontent.com/eabnelson/zo-tags/v0.2.10/site/zo-tags-preview.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A blue enamel @ beside the Zo Tags wordmark">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="https://raw.githubusercontent.com/eabnelson/zo-tags/v0.2.10/site/at-sign.svg">
+    <meta name="referrer" content="no-referrer">
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #fafaf9; color: #232525; font: 16px/1.5 system-ui, sans-serif; }
+      main { padding: 32px 24px; width: min(680px, 100%); text-align: center; }
+      h1 { margin: 0; display: flex; align-items: center; justify-content: center; gap: .2em; font-size: clamp(52px, 10vw, 100px); font-weight: 680; line-height: 1.15; letter-spacing: -.055em; }
+      h1 img { width: 1.35em; height: 1.35em; }
+      p { margin: 22px auto 26px; max-width: 38ch; color: #565b5b; }
+      nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; }
+      a { color: inherit; text-underline-offset: 3px; }
+      #workspace { color: white; background: #232525; border-radius: 8px; padding: 9px 16px; text-decoration: none; }
+      a:focus-visible { outline: 3px solid #234f97; outline-offset: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1><img src="https://raw.githubusercontent.com/eabnelson/zo-tags/v0.2.10/site/at-sign.svg" alt="">Zo Tags</h1>
+      <p>Use tags in iMessage, Slack and WhatsApp to talk to agents in your Zo workspace.</p>
+      <nav aria-label="Zo Tags links">
+        <a id="workspace" hidden>Open workspace</a>
+        <a href="https://github.com/eabnelson/zo-tags">Get Zo Tags</a>
+      </nav>
+    </main>
+    <script>
+      const host = location.hash.slice(1);
+      if (/^zo-tags(?:-[a-z0-9-]+)?\.zo\.site$/.test(host)) {
+        const link = document.getElementById("workspace");
+        link.href = "https://" + host + "/";
+        link.hidden = false;
+      }
+    </script>
+  </body>
+</html>
