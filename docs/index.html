@@ -24,11 +24,11 @@
       h1 { margin: 0; display: flex; align-items: center; justify-content: center; gap: .2em; font-size: clamp(52px, 10vw, 100px); font-weight: 680; line-height: 1.15; letter-spacing: -.055em; }
       h1 img { width: 1.35em; height: 1.35em; }
       p { margin: 22px auto 26px; max-width: 38ch; color: #565b5b; }
-      .actions { display: flex; align-items: center; justify-content: center; }
+      .actions { display: flex; align-items: center; justify-content: center; gap: 24px; }
       #copy-label { min-width: 8.5em; text-align: right; }
-      #copy { margin-inline-start: -5px; }
-      .github { margin-inline-start: 2px; }
-      .actions :is(button, a) { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; color: inherit; background: transparent; cursor: pointer; }
+      .actions :is(button, a) { position: relative; display: inline-grid; place-items: center; height: 44px; padding: 0; border: 0; color: inherit; background: transparent; cursor: pointer; }
+      /* Extend the tap targets independently of the visible icon spacing. */
+      .actions :is(button, a)::after { content: ""; position: absolute; width: 44px; height: 44px; }
       :focus-visible { outline: 3px solid #234f97; outline-offset: 4px; }
       #manual { margin: 18px auto 0; max-width: 460px; text-align: left; }
       #manual textarea { width: 100%; margin-top: 6px; padding: 10px; font: inherit; }
@@ -41,10 +41,10 @@
       <div class="actions">
         <span id="copy-label" aria-live="polite">Setup Instructions</span>
         <button type="button" id="copy" aria-label="Copy setup instructions" title="Copy setup instructions to paste into your agent">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M15 5.5v-1A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v10A1.5 1.5 0 0 0 4.5 16h1"/></svg>
+          <svg width="19" height="24" viewBox="2 0 19 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M15 5.5v-1A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v10A1.5 1.5 0 0 0 4.5 16h1"/></svg>
         </button>
         <a class="github" href="https://github.com/eabnelson/zo-tags" aria-label="Zo Tags on GitHub" title="Zo Tags on GitHub">
-          <svg width="24" height="24" viewBox="69 54 70 70" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="22" height="24" viewBox="71.5 54 65 70" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M98 120v-9c0-4 1-6 2-8-10-2-17-6-17-19 0-5 1.5-9 4-12-1-4-1.5-8 0-12 4 0 8 2 11 4 6-1.5 14-1.5 20 0 4-2.5 8-4 12-4 1.5 4 1 8 0 12 3 3.5 4 7 4 12 0 12-6 17-16 19 1 2 1 5 1 8v9"/>
             <path d="M98 115c-11 4-19 0-24-10"/>
           </svg>
