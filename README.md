@@ -8,7 +8,7 @@ The download runs as a background service on an enrolled Mac. A protected Websit
 
 Use macOS 15 or newer, an active [Zo connected machine](https://cloud.zo.computer), and a locally signed-in `claude` or `codex`. If you still need to enroll, use the workspace CLI’s `zo machine enroll --workspace <workspace>`. The connector and Zo Tags must run as the same macOS user.
 
-1. Download the installer from the [v0.1.0 release](https://github.com/eabnelson/zo-tags/releases/tag/v0.1.0) and run `sh install.sh`. It selects Apple silicon or Intel, verifies the archive checksum, and installs `~/.local/bin/zo-tags`. You can also build from source.
+1. Download the installer from the [latest release](https://github.com/eabnelson/zo-tags/releases/latest) and run `sh install.sh`. It selects Apple silicon or Intel, verifies the archive checksum, and installs `~/.local/bin/zo-tags`. You can also build from source.
 2. Give the machine principal the workspace access you want everyone in enabled chats to use. Setup checks `zo.workspace.get`. Workspace Agent routes also need permission to list agents, send to the chosen Agent, and read the resulting message and session history.
 3. Sign in once with `zo login --profile zo-tags-setup` as the human who will own the Website. Use an account that can publish Functions and Websites and share use of this machine. Run `zo-tags setup`. If both subscriptions are signed in, the default is Claude Code. Pass `--runtime codex` to choose Codex. For multiple enrollments, add `--machine res_ID`.
 4. Open the URL printed by setup. Under **Chats**, enable a conversation after its first new message appears. Send `@zo what workspace are we in?` there. Under **Tags**, add another name or assign it a workspace Agent.

@@ -36,7 +36,7 @@ const verb = argv[0] || "help";
 const option = (k) =>
   argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined;
 const installed = join(homedir(), ".local", "share", "zo-tags", "zo-tags");
-const help = `Zo Tags 0.1.0
+const help = `Zo Tags 0.1.1
   zo-tags setup [--machine res_ID] [--runtime claude|codex] [--profile NAME]
   zo-tags connect whatsapp|slack [--machine res_ID]
   zo-tags status [--machine res_ID]
@@ -196,7 +196,7 @@ async function daemon(db, id, dir, binding) {
 }
 async function main() {
   if (["help", "--help", "-h", "--version"].includes(verb))
-    return console.log(verb === "--version" ? "0.1.0" : help);
+    return console.log(verb === "--version" ? "0.1.1" : help);
   if (process.platform !== "darwin")
     throw Error("The first Zo Tags release supports macOS.");
   const id = verb === "admin" ? argv[1] : await machineId();
