@@ -100,7 +100,8 @@ test("publication builds a bound Function and resumes after a route publish fail
       "MACHINE_NAME = " + JSON.stringify('Studio "$&" Mac'),
     );
     const page = strFromU8(source["index.html"]);
-    expect(page).toContain("<title>zo-tags</title>");
+    expect(page).toContain("<title>Zo Tags</title>");
+    expect(page).toContain('property="og:image" content="https://');
     const icons = [
       ...page.matchAll(/(?:href|src)="(data:image\/svg\+xml;base64,[^"]+)"/g),
     ];
