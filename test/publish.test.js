@@ -1,0 +1,90 @@
+import { expect, test } from "bun:test";
+import { unzipSync, strFromU8 } from "fflate";
+import { openStore } from "../src/store.js";
+import { publish } from "../src/publish.js";
+
+test("publication builds a bound Function and resumes after a route publish failure", async () => {
+  const db = openStore(":memory:"),
+    calls = [],
+    binding = { workspace_id: "wsp_Test", machine_id: "res_Test" };
+  let source,
+    fail = true,
+    route = {
+      id: "route",
+      revision: 1,
+      state: "draft",
+      access: "authenticated",
+      target: { deployment_id: "deploy" },
+    };
+  const upload = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      source = unzipSync(new Uint8Array(await req.arrayBuffer()));
+      return new Response();
+    },
+  });
+  const api = {
+    async call(action, input) {
+      calls.push({ action, input });
+      switch (action) {
+        case "zo.function.create":
+          return { id: "fn" };
+        case "zo.grant.create_own":
+        case "zo.function.complete_source":
+        case "zo.function.publish_contract":
+          return {};
+        case "zo.function.upload_source":
+          return {
+            source_id: "src",
+            upload_url: upload.url.href,
+            upload_method: "PUT",
+            upload_headers: {},
+          };
+        case "zo.function.build":
+          return { build_id: "build" };
+        case "zo.function.deploy":
+          return { deployment_id: "deploy" };
+        case "zo.function.get":
+          return {
+            builds: [{ id: "build", status: "succeeded" }],
+            deployments: [{ id: "deploy", status: "ready" }],
+          };
+        case "zo.website.create":
+          return { id: "site", generated_hostname: "zo-tags.example" };
+        case "zo.website.get":
+          return { revision: 1 };
+        case "zo.website_route.create":
+        case "zo.website_route.get":
+          return route;
+        case "zo.website_route.publish":
+          if (fail) {
+            fail = false;
+            throw Error("offline");
+          }
+          route = { ...route, state: "published" };
+          return route;
+        default:
+          throw Error(action);
+      }
+    },
+  };
+  try {
+    await expect(publish(db, api, binding)).rejects.toThrow("offline");
+    expect(await publish(db, api, binding)).toBe("https://zo-tags.example");
+    expect(calls.filter((x) => x.action === "zo.website.create")).toHaveLength(
+      1,
+    );
+    expect(
+      calls.find((x) => x.action === "zo.website.create").input,
+    ).toMatchObject({ visibility: "protected", access: "authenticated" });
+    expect(strFromU8(source["main.py"])).toContain('MACHINE = "res_Test"');
+    expect(strFromU8(source["index.html"])).toContain("Zo Tags");
+    expect(
+      calls.find((x) => x.action === "zo.grant.create_own").input.scope,
+    ).toEqual({ type: "machine", id: "res_Test" });
+  } finally {
+    upload.stop(true);
+    db.close();
+  }
+});

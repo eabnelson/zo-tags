@@ -1,0 +1,43 @@
+# Zo Tags
+
+Use `@zo` in an enabled iMessage, WhatsApp, or Slack conversation to work with your Zo workspace. Everyone in that chat can invoke any configured tag. The reply comes back to the same conversation. Slack replies stay in the triggering thread.
+
+The download runs as a background service on an enrolled Mac. A protected Website in your Zo workspace lets you add and remove tags, change their routes, and enable or disable chats. Each tag can use Claude Code or Codex on the Mac, with Zo MCP attached on every turn, or run a specific workspace Agent. Local turns use your signed-in subscription. Workspace Agent turns use that Agent’s workspace billing and grants.
+
+## Install on a connected Mac
+
+Use macOS 15 or newer, an active [Zo connected machine](https://cloud.zo.computer), and a locally signed-in `claude` or `codex`. If you still need to enroll, use the workspace CLI’s `zo machine enroll --workspace <workspace>`. The connector and Zo Tags must run as the same macOS user.
+
+1. Download the installer from the [v0.1.0 release](https://github.com/eabnelson/zo-tags/releases/tag/v0.1.0) and run `sh install.sh`. It selects Apple silicon or Intel, verifies the archive checksum, and installs `~/.local/bin/zo-tags`. You can also build from source.
+2. Give the machine principal the workspace access you want everyone in enabled chats to use. Setup checks `zo.workspace.get`. Workspace Agent routes also need permission to list agents, send to the chosen Agent, and read the resulting message and session history.
+3. Sign in once with `zo login --profile zo-tags-setup` as the human who will own the Website. Use an account that can publish Functions and Websites and share use of this machine. Run `zo-tags setup`. If both subscriptions are signed in, the default is Claude Code. Pass `--runtime codex` to choose Codex. For multiple enrollments, add `--machine res_ID`.
+4. Open the URL printed by setup. Under **Chats**, enable a conversation after its first new message appears. Send `@zo what workspace are we in?` there. Under **Tags**, add another name or assign it a workspace Agent.
+
+Setup runs one workspace-read probe using the selected subscription, publishes the Website, and installs a per-user LaunchAgent. The protected Website and its HTTP Function are bound to this machine. Zo sign-in gates access. The Function gets the machine-use grant on this one machine and dispatches a fixed settings command over Zo’s existing connector. The Mac needs to be online to read or change the settings. You can run `zo logout --profile zo-tags-setup` after publication. Runtime credentials come from the connector’s local token socket, independently of the publishing profile.
+
+## Connect the three channels
+
+- **iMessage** — Sign in to Messages. Install [imsg](https://github.com/steipete/imsg) with `brew install steipete/tap/imsg`. Grant macOS Full Disk Access to the process responsible for reading Messages and allow Automation to control Messages when prompted. Verify the channel status on the Website. Messages addressed from your Mac and other participants are eligible.
+- **WhatsApp** — Install [wacli](https://github.com/openclaw/wacli) with `brew install openclaw/tap/wacli` and run `zo-tags connect whatsapp`. Scan the QR in WhatsApp → Linked devices. This uses Pronto’s unofficial linked-device transport. WhatsApp may restrict accounts that use it.
+- **Slack** — Create an app from [slack-manifest.json](slack-manifest.json), install it in your Slack workspace, and generate an app-level token with `connections:write`. Set `SLACK_APP_TOKEN` and `SLACK_BOT_TOKEN` in your shell, run `zo-tags connect slack`, then unset those variables. Invite the app to each desired channel. Use the literal tag or mention the Zo Tags bot for `@zo`. Replies are posted as the bot. [Slack Socket Mode](https://docs.slack.dev/apis/events-api/using-socket-mode/)
+
+Chat discovery stores identifiers and labels on the Mac. New chats start disabled. Only a tagged message from an enabled chat is submitted as a request. Replies are text, and every request starts a fresh turn. Participants can ask for anything the machine’s Zo grants allow, including changes to workspace resources. Disabling a chat prevents subsequent replies and new invocations. Work already started can have effects.
+
+## Operate the service
+
+`zo-tags status` prints the Website hostname, channel health, chats and tag routes. `zo-tags stop` and `zo-tags start` control the background service. Run `zo-tags setup` again to resume an interrupted publication or deploy a newer Website bundle. Re-running setup preserves tag routes, including a deleted default tag.
+
+The per-machine settings database, provider checkpoints and service log live in `~/Library/Application Support/Zo Tags/<machine-id>/`. That directory contains credentials. The service retries unavailable channels independently. It requires a logged-in Mac user session. For troubleshooting, check the channel status, the service log, the connector, and the machine principal’s Zo permissions. Share management access using Zo’s protected Website sharing controls.
+
+## Build and test
+
+Install Bun 1.4.3, then run:
+
+```sh
+bun install --frozen-lockfile
+bun run test
+bun run build
+dist/zo-tags --help
+```
+
+On a Mac, `scripts/package.sh` builds both release archives. The iMessage and WhatsApp adapters use [Pronto](https://github.com/eabnelson/pronto)’s published packages. Zo Tags is a standalone MIT-licensed project.

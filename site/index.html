@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Zo Tags</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f5f0;
+      --fg: #222821;
+      --line: #b9c0b4;
+      --accent: #254f3f;
+      --paper: #fffefa;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #17201d;
+        --fg: #e8eae2;
+        --line: #54665e;
+        --accent: #a8d3b9;
+        --paper: #222c28;
+      }
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 850px;
+      padding: clamp(22px, 5vw, 60px);
+      background: var(--bg);
+      color: var(--fg);
+      font:
+        16px/1.5 "Inter",
+        system-ui,
+        sans-serif;
+    }
+    header,
+    .row,
+    .bar,
+    form {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row,
+    .bar {
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 14px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(38px, 7vw, 60px);
+      letter-spacing: -0.065em;
+      font-weight: 600;
+    }
+    h2 {
+      font-size: 22px;
+      letter-spacing: -0.035em;
+    }
+    section {
+      margin: 32px 0;
+    }
+    .row {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    form {
+      margin: 14px 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 6px 10px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled {
+      cursor: wait;
+      opacity: 0.55;
+    }
+    .primary {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    small {
+      display: block;
+      opacity: 0.78;
+    }
+    code {
+      font-size: 16px;
+    }
+    input[name="name"] {
+      width: 12em;
+    }
+    #notice {
+      color: var(--accent);
+      margin-top: 12px;
+    }
+    .channel {
+      font-weight: 600;
+    }
+    .tools {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .row > div:first-child {
+      overflow-wrap: anywhere;
+    }
+  </style>
+  <header>
+    <h1>Zo Tags</h1>
+    <button id="refresh">Refresh</button>
+  </header>
+  <p role="status" id="notice">Connecting to your machine…</p>
+  <main hidden>
+    <section>
+      <h2>Machine</h2>
+      <p id="machine"></p>
+      <small id="channels"></small>
+    </section>
+    <section>
+      <h2>Tags</h2>
+      <div id="tags"></div>
+      <form id="add">
+        <input
+          name="name"
+          aria-label="New tag name"
+          placeholder="@research"
+          required
+          pattern="@?[a-zA-Z0-9_-]{1,32}"
+        /><select id="route" aria-label="Route for new tag"></select
+        ><button class="primary">Add tag</button>
+      </form>
+    </section>
+    <section>
+      <h2>Chats</h2>
+      <p>Everyone in an enabled chat can use your tags.</p>
+      <div id="chats"></div>
+    </section>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      node = (tag, text) =>
+        Object.assign(document.createElement(tag), { textContent: text });
+    let state,
+      busy = false;
+    function button(label, fn) {
+      const b = node("button", label);
+      b.onclick = fn;
+      return b;
+    }
+    function choices(sel, route) {
+      const routes = [
+        ...state.runtimes.map((r) => [
+          r,
+          r === "claude" ? "Claude Code + Zo MCP" : "Codex + Zo MCP",
+        ]),
+        ...state.agents.map((a) => [
+          "agent:" + a.id,
+          a.name + " · workspace agent",
+        ]),
+      ];
+      if (route && !routes.some(([v]) => v === route))
+        routes.push([route, route + " (unavailable)"]);
+      sel.replaceChildren(
+        ...routes.map(([v, t]) => new Option(t, v, false, v === route)),
+      );
+    }
+    function render() {
+      document.querySelector("main").hidden = false;
+      el("machine").textContent =
+        state.machine +
+        " · " +
+        (Date.now() - state.heartbeat < 90000
+          ? "Sidecar online"
+          : "Sidecar offline");
+      el("channels").textContent = Object.entries(state.channels)
+        .map(([k, v]) => k + " · " + v)
+        .join("  /  ");
+      choices(el("route"));
+      el("tags").replaceChildren();
+      el("chats").replaceChildren();
+      for (const tag of state.tags) {
+        const row = node("div", ""),
+          tools = node("div", ""),
+          sel = node("select", "");
+        row.className = "row";
+        tools.className = "tools";
+        choices(sel, tag.route);
+        sel.setAttribute("aria-label", "Route for @" + tag.name);
+        sel.onchange = () =>
+          action({ op: "save", name: tag.name, route: sel.value });
+        tools.append(
+          sel,
+          button("Remove", () => action({ op: "remove", name: tag.name })),
+        );
+        row.append(node("code", "@" + tag.name), tools);
+        el("tags").append(row);
+      }
+      if (!state.chats.length)
+        el("chats").append(
+          node(
+            "small",
+            "Chats appear when a new message arrives. In Slack, invite the Zo Tags app to the channel first.",
+          ),
+        );
+      for (const chat of state.chats) {
+        const row = node("div", ""),
+          name = node("div", chat.label);
+        row.className = "row";
+        name.append(node("small", chat.channel));
+        row.append(
+          name,
+          button(chat.enabled ? "Disable" : "Enable", () =>
+            action({ op: "chat", id: chat.id, enabled: !chat.enabled }),
+          ),
+        );
+        el("chats").append(row);
+      }
+    }
+    async function action(payload) {
+      if (busy) return;
+      busy = true;
+      document
+        .querySelectorAll("button,select,input")
+        .forEach((n) => (n.disabled = true));
+      try {
+        const res = await fetch("/settings", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Zo-Tags-Request": "1",
+          },
+          body: JSON.stringify({ ...payload, revision: state?.revision }),
+        });
+        if (res.status === 401)
+          throw Error("Your Zo sign-in expired. Reload this page.");
+        const data = await res.json();
+        if (!res.ok) throw Error(data.error || "Unable to reach the machine.");
+        state = data;
+        render();
+        el("notice").textContent = payload.op === "list" ? "" : "Saved";
+        return true;
+      } catch (e) {
+        if (state) render();
+        el("notice").textContent = e.message;
+      } finally {
+        busy = false;
+        document
+          .querySelectorAll("button,select,input")
+          .forEach((n) => (n.disabled = false));
+      }
+    }
+    el("refresh").onclick = () => action({ op: "list" });
+    el("add").onsubmit = async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const name = form.elements.name.value.replace(/^@/, "").toLowerCase();
+      if (state.tags.some((t) => t.name === name)) {
+        el("notice").textContent = "That tag already exists.";
+        return;
+      }
+      if (await action({ op: "save", name, route: el("route").value }))
+        form.reset();
+    };
+    action({ op: "list" });
+  </script>
+</html>
