@@ -187,7 +187,7 @@ export async function handle(db, event, run) {
     !text ||
     text.startsWith(replyPrefix) ||
     !Number.isFinite(time) ||
-    Date.now() - time > 300000
+    Date.now() - time > (channel === "Slack" && event.recovered ? 86400000 : 300000)
   )
     return;
   const enabled = () =>

@@ -8,6 +8,7 @@
         "@slack/socket-mode": "^2.0.0",
         "fflate": "0.8.2",
         "pronto-imessage": "0.5.3",
+        "pronto-slack": "./vendor/pronto-slack",
         "pronto-whatsapp": "0.5.3",
         "qrcode-terminal": "0.12.0",
       },
@@ -97,6 +98,8 @@
     "p-timeout": ["p-timeout@3.2.0", "", { "dependencies": { "p-finally": "^1.0.0" } }, "sha512-rhIwUycgwwKcP9yTOOFK/AKsAopjjCakVqLHePO3CC6Mir1Z99xT+R63jZxAT5lFZLa2inS5h+ZS2GvR99/FBg=="],
 
     "pronto-imessage": ["pronto-imessage@0.5.3", "", {}, "sha512-/+TpRD7MV8UEI6keCrkqY/7Hm1H2X5YQV8+tdT+m82bG42F3FalJza2sy7za7oh7Xy++Bp5pVnaV37Rx1VFECw=="],
+
+    "pronto-slack": ["pronto-slack@file:vendor/pronto-slack", {}],
 
     "pronto-whatsapp": ["pronto-whatsapp@0.5.3", "", {}, "sha512-yBhnwrq6EYKBZ55Ls7REXlAc7byHlcB1wAfHQSuPHAnPd7p57Aq6wAyqUyC/fJjtSzDpuUpDD9AoU3ZiSoboJw=="],
 

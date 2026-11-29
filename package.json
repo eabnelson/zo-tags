@@ -1,17 +1,18 @@
 {
   "name": "zo-tags",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "bun test && python3 -m unittest discover -s test -p 'test_*.py'",
-    "build": "bun build src/cli.js --compile --outfile dist/zo-tags"
+    "build": "bun scripts/build.js"
   },
   "dependencies": {
     "@slack/socket-mode": "^2.0.0",
+    "fflate": "0.8.2",
     "pronto-imessage": "0.5.3",
+    "pronto-slack": "./vendor/pronto-slack",
     "pronto-whatsapp": "0.5.3",
-    "qrcode-terminal": "0.12.0",
-    "fflate": "0.8.2"
+    "qrcode-terminal": "0.12.0"
   }
 }
