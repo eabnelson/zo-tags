@@ -133,9 +133,10 @@ export function administerRequest(db, request) {
       if (request.op === "remove")
         db.query("DELETE FROM tags WHERE name=?").run(name);
       else if (request.op === "save") {
+        const settings = snapshot(db);
         const routes = [
-          ...getMeta(db, "runtimes", []),
-          ...getMeta(db, "agents", []).map((a) => "agent:" + a.id),
+          ...settings.runtimes,
+          ...settings.agents.map((a) => "agent:" + a.id),
         ];
         const original =
           typeof request.originalName === "string"
@@ -150,15 +151,15 @@ export function administerRequest(db, request) {
           !(original && original.route === request.route)
         )
           throw Error("Choose an available runtime or workspace agent.");
-        const workspaces = getMeta(db, "slackWorkspaces", []);
-        const allowed = [...channelNames, ...workspaces.map(w => "Slack:" + w.id)];
+        const allowed = [
+          ...settings.channels
+            .filter(ch => ch.configured && (ch.name !== "Slack" || !settings.slackWorkspaces.length))
+            .map(ch => ch.name),
+          ...settings.slackWorkspaces.map(w => "Slack:" + w.id),
+        ];
         const channels = request.channels;
-        if (
-          !Array.isArray(channels) ||
-          channels.some((ch) => !allowed.includes(ch)) ||
-          (channels.includes("Slack") && channels.some(ch => ch.startsWith("Slack:")))
-        )
-          throw Error("Choose a listed channel or connected Slack workspace.");
+        if (!Array.isArray(channels) || channels.some(ch => !allowed.includes(ch)))
+          throw Error("Choose a channel that is set up or a connected Slack workspace. Refresh to see current choices.");
         const selected = JSON.stringify(
           allowed.filter((ch) => channels.includes(ch)),
         );
