@@ -1,23 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
-  <defs>
-    <path id="at" d="M43 51c-5 3-12 4-18 2C13 50 7 42 7 31 7 17 18 7 32 7s23 9 23 22c0 8-4 13-9 13-4 0-6-3-5-9l2-12 M41 26c-1-4-4-6-8-6-6 0-11 5-12 12-1 6 2 10 7 10 6 0 11-6 13-13"/>
-    <linearGradient id="edge" x2=".75" y2="1">
-      <stop stop-color="#446ca5"/><stop offset=".5" stop-color="#244676"/><stop offset="1" stop-color="#132b51"/>
-    </linearGradient>
-    <linearGradient id="face" x1=".12" y1="0" x2=".78" y2="1">
-      <stop stop-color="#a7c9f7"/><stop offset=".25" stop-color="#749fe0"/><stop offset=".55" stop-color="#426db0"/><stop offset="1" stop-color="#274c83"/>
-    </linearGradient>
-    <linearGradient id="glaze" x2=".55" y2="1">
-      <stop stop-color="#e1eeff"/><stop offset=".43" stop-color="#a2c3f2"/><stop offset="1" stop-color="#7299ce"/>
-    </linearGradient>
-  </defs>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-6 32 32)">
-    <g stroke="url(#edge)" stroke-width="7.5">
-      <use xlink:href="#at" transform="translate(2.4 3.6)"/>
-      <use xlink:href="#at" transform="translate(1.2 1.8)"/>
-    </g>
-    <use xlink:href="#at" stroke="url(#face)" stroke-width="7.5"/>
-    <use xlink:href="#at" stroke="url(#glaze)" stroke-width="2.1" opacity=".72" transform="translate(-.8 -1.3)"/>
-    <path d="M12 17.4C15.5 11.8 22.2 7.5 29 6.8M23.5 25.2a12 12 0 0 1 6.3-5" stroke="#eef6ff" stroke-width="1.4" opacity=".88" transform="translate(-.8 -1.3)"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- AtSign from @hugeicons/core-free-icons 4.1.1.
+MIT License
+
+Copyright (c) Hugeicons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  -->
+  <path d="M15.6 8.40033V12.9003C15.6 14.3915 16.8088 15.6003 18.3 15.6003C19.7912 15.6003 21 14.3915 21 12.9003V12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21C14.0265 21 15.8965 20.3302 17.4009 19.2M15.6 12.0003C15.6 13.9886 13.9882 15.6003 12 15.6003C10.0118 15.6003 8.4 13.9886 8.4 12.0003C8.4 10.0121 10.0118 8.40033 12 8.40033C13.9882 8.40033 15.6 10.0121 15.6 12.0003Z" stroke="#234f97" stroke-width="1.5" stroke-linecap="round"/>
 </svg>
