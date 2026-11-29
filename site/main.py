@@ -13,7 +13,7 @@ async def respond(send, status, data, mime=b"application/json"):
     await send({"type": "http.response.start", "status": status, "headers": [
         (b"content-type", mime), (b"cache-control", b"private, no-store"),
         (b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"no-referrer"),
-        (b"content-security-policy", b"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+        (b"content-security-policy", b"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
     ]})
     await send({"type": "http.response.body", "body": body})
 
@@ -29,7 +29,9 @@ async def app(scope, receive, send):
         return await respond(send, 404, {"error": "Unknown route."})
     headers = dict(scope["headers"])
     # A cross-origin form cannot supply this header. We expose no CORS grants.
-    if headers.get(b"x-tags-request") != b"1" or headers.get(b"content-type") != b"application/json":
+    if headers.get(b"x-tags-request") == b"1":
+        return await respond(send, 409, {"error": "A new version of zo-tags is live. Reload this browser tab."})
+    if headers.get(b"x-tags-request") != b"2" or headers.get(b"content-type") != b"application/json":
         return await respond(send, 403, {"error": "Open the Zo Tags website to change settings."})
     body = bytearray()
     while True:

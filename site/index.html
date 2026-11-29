@@ -3,218 +3,422 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Zo Tags</title>
+    <title>zo-tags</title>
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f7f8fb" />
     <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #f7f8f4;
-        --ink: #1d2a25;
-        --sub: #55625a;
-        --surface: #fff;
-        --line: #cdd4ca;
-        --accent: #275c46;
-        --tint: #e7efe7;
+      @font-face {
+        font-family: Inter;
+        src: url(inter-latin.woff2) format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #151c19;
-          --ink: #edf0e8;
-          --sub: #a5b3a9;
-          --surface: #1e2822;
-          --line: #3a4940;
-          --accent: #acdec1;
-          --tint: #2a3c30;
-        }
+      :root {
+        color-scheme: light;
+        --ink: #222331;
+        --muted: #606471;
+        --line: #e1e2ea;
+        --paper: #fff;
+        --accent: #5648b5;
+        --soft: #f0eefb;
+        --canvas: #f7f8fb;
       }
       * {
         box-sizing: border-box;
       }
       body {
-        margin: 0 auto;
-        max-width: 960px;
-        padding: clamp(20px, 5vw, 62px);
+        margin: 0;
+        min-height: 100vh;
         color: var(--ink);
-        background: var(--bg);
+        background: var(--canvas);
         font:
-          16px/1.5 Inter,
+          15px/1.5 Inter,
           system-ui,
           sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
       h1,
       h2,
       p {
         margin: 0;
       }
-      h1 {
-        font-size: clamp(38px, 7vw, 58px);
-        letter-spacing: -0.065em;
-        line-height: 1.15;
-      }
-      h2 {
-        font-size: 1.3rem;
-        letter-spacing: -0.035em;
-      }
-      header,
-      .heading,
-      .actions,
-      .channel-title {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-      }
-      header {
-        border-bottom: 2px solid var(--accent);
-        padding-bottom: 20px;
-      }
-      section {
-        margin-top: 32px;
-      }
-      .heading {
-        margin-bottom: 14px;
-      }
       button,
       input,
       select {
         font: inherit;
         color: inherit;
-        border: 1px solid var(--line);
-        border-radius: 7px;
-        padding: 7px 12px;
-        background: var(--surface);
       }
       button {
         cursor: pointer;
+        transition: background 0.12s;
       }
       button:disabled {
-        opacity: 0.55;
         cursor: wait;
+        opacity: 0.6;
       }
-      .primary {
-        color: var(--bg);
-        background: var(--accent);
-        border-color: var(--accent);
-        font-weight: 600;
+      :focus-visible {
+        outline: 3px solid #8376cf;
+        outline-offset: 3px;
       }
-      .tag {
-        display: grid;
-        grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.4fr) auto;
+      [hidden] {
+        display: none !important;
+      }
+      header {
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+      }
+      .wrap {
+        width: min(880px, calc(100% - 64px));
+        margin: auto;
+      }
+      .top,
+      .heading,
+      .actions {
+        display: flex;
         align-items: center;
-        gap: 12px;
-        border-top: 1px solid var(--line);
-        padding: 15px 0;
-      }
-      .tag strong {
-        font-family: ui-monospace, monospace;
-        overflow-wrap: anywhere;
-      }
-      small {
-        display: block;
-        color: var(--sub);
-        font-size: 0.86rem;
-      }
-      #channels {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        justify-content: space-between;
         gap: 12px;
       }
-      .channel {
-        padding: 16px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 10px;
+      .top {
+        height: 68px;
       }
-      .channel-title {
-        margin-bottom: 10px;
-        flex-wrap: wrap;
-        gap: 4px;
+      .wordmark {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        font-size: 21px;
+        font-weight: 670;
+        letter-spacing: -0.055em;
       }
-      .online {
+      .mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: var(--soft);
+        position: relative;
+      }
+      .mark::before,
+      .mark::after {
+        content: "";
+        position: absolute;
+        left: 8px;
+        top: 8px;
+        width: 13px;
+        height: 10px;
+        background: #a79ce0;
+        border-radius: 3px;
+        transform: rotate(-24deg);
+      }
+      .mark::after {
+        left: 10px;
+        top: 12px;
+        background: var(--accent);
+      }
+      .minor,
+      .secondary,
+      .primary,
+      .danger {
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 14px;
+        font-weight: 550;
+        border: 1px solid transparent;
+      }
+      .minor,
+      .danger {
+        color: var(--muted);
+        background: transparent;
+      }
+      .minor:hover,
+      .secondary:hover {
+        background: var(--soft);
         color: var(--accent);
       }
-      .online::before,
-      .offline::before {
+      .secondary {
+        background: white;
+        border-color: var(--line);
+      }
+      .primary {
+        background: var(--accent);
+        color: white;
+        box-shadow: 0 1px 2px #22223115;
+      }
+      .primary:hover {
+        background: #443791;
+      }
+      main {
+        padding: clamp(32px, 6vw, 64px) 0;
+      }
+      h1 {
+        font-size: clamp(32px, 4vw, 40px);
+        line-height: 1.15;
+        font-weight: 620;
+        letter-spacing: -0.055em;
+      }
+      h2 {
+        font-size: 21px;
+        letter-spacing: -0.045em;
+        font-weight: 610;
+      }
+      section + section {
+        margin-top: 40px;
+      }
+      .heading {
+        margin-bottom: 18px;
+      }
+      .panel {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 2px 5px #29294e04;
+      }
+      .columns,
+      .tag {
+        display: grid;
+        grid-template-columns: minmax(95px, 1fr) minmax(100px, 1.15fr) minmax(
+            130px,
+            1.45fr
+          ) 26px;
+        align-items: center;
+        gap: 16px;
+        padding: 0 22px;
+      }
+      .columns {
+        background: #fcfcfe;
+        color: var(--muted);
+        min-height: 39px;
+        font-size: 12px;
+        font-weight: 530;
+        border-bottom: 1px solid var(--line);
+      }
+      .tag {
+        width: 100%;
+        text-align: left;
+        background: white;
+        border: 0;
+        padding-block: 17px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      .tag + .tag,
+      .channel + .channel {
+        border-top: 1px solid var(--line);
+      }
+      .tag:hover {
+        background: #f8f7fe;
+      }
+      .tag:focus-visible {
+        outline-offset: -3px;
+      }
+      .tag-name {
+        font-weight: 600;
+        letter-spacing: -0.035em;
+        color: #41377e;
+      }
+      small,
+      .assignments {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .route small {
+        display: block;
+        font-size: 12px;
+      }
+      .arrow {
+        color: var(--muted);
+        text-align: right;
+        font-size: 20px;
+      }
+      .channel {
+        display: grid;
+        grid-template-columns: minmax(95px, 1fr) minmax(100px, 2.6fr) auto;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 22px;
+        font-size: 14px;
+      }
+      .channel strong {
+        font-weight: 570;
+      }
+      .status {
+        justify-self: end;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .status::before {
         content: "";
-        display: inline-block;
         width: 7px;
         height: 7px;
         border-radius: 50%;
-        background: currentColor;
-        margin-right: 5px;
+        background: #9599a5;
       }
-      .offline {
-        color: var(--sub);
+      .online::before {
+        background: #318368;
+      }
+      .empty {
+        padding: 20px 22px;
+        color: var(--muted);
       }
       #notice:not(:empty),
       #error:not(:empty) {
-        padding-top: 12px;
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 14px;
       }
       dialog {
-        color: inherit;
-        background: var(--bg);
+        color: var(--ink);
+        background: white;
         border: 1px solid var(--line);
-        border-radius: 12px;
-        width: min(420px, 94vw);
-        padding: 24px;
+        border-radius: 16px;
+        width: min(430px, calc(100vw - 32px));
+        padding: 26px;
+        box-shadow: 0 12px 60px #23263d26;
       }
       dialog::backdrop {
-        background: #09120dc0;
+        background: #21233860;
       }
       label.field {
         display: grid;
-        gap: 5px;
-        margin: 15px 0;
+        gap: 6px;
+        margin: 17px 0;
+      }
+      label.field,
+      legend {
+        font-size: 13px;
+        font-weight: 550;
+      }
+      input:not([type="checkbox"]),
+      select {
+        width: 100%;
+        background: white;
+        border: 1px solid #cbccd7;
+        border-radius: 8px;
+        padding: 9px 10px;
+        font-size: 15px;
+        font-weight: 450;
       }
       fieldset {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        margin: 16px 0;
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
+        margin: 18px 0 24px;
+        padding: 0;
+        border: 0;
       }
-      fieldset label {
-        white-space: nowrap;
+      legend {
+        margin-bottom: 7px;
+        padding: 0;
+      }
+      #checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      #checks label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        font-size: 13px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 6px 9px;
+      }
+      #checks label:has(:checked) {
+        border-color: #c5bee9;
+        background: var(--soft);
+        color: #45398f;
+      }
+      input[type="checkbox"] {
+        margin: 0;
+        accent-color: var(--accent);
       }
       .actions {
         justify-content: flex-end;
-        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .danger {
+        margin-right: auto;
+        padding-inline: 0;
+        color: #943b47;
+      }
+      #error:not(:empty) {
+        margin: 14px 0 0;
+        color: #943b47;
       }
       @media (max-width: 620px) {
-        #channels {
-          grid-template-columns: 1fr;
+        .wrap {
+          width: calc(100% - 36px);
+        }
+        .columns {
+          display: none;
         }
         .tag {
           grid-template-columns: 1fr auto;
+          gap: 1px 10px;
+          padding: 15px 16px;
         }
-        .tag .route {
+        .route,
+        .assignments {
           grid-column: 1;
-          grid-row: auto;
         }
-        .tag .actions {
+        .route small {
+          display: inline;
+        }
+        .route small::before {
+          content: " · ";
+        }
+        .arrow {
           grid-column: 2;
-          grid-row: span 2 / 3;
+          grid-row: 1 / 4;
+        }
+        .channel {
+          grid-template-columns: 1fr auto;
+          gap: 1px 10px;
+          padding: 13px 16px;
+        }
+        .channel small {
+          grid-column: 1;
+        }
+        .channel .status {
+          grid-column: 2;
+          grid-row: 1 / 3;
+        }
+        dialog {
+          padding: 20px;
         }
       }
     </style>
   </head>
   <body>
     <header>
-      <h1>Zo Tags</h1>
-      <button id="refresh">Refresh</button>
+      <div class="wrap top">
+        <div class="wordmark">
+          <span class="mark" aria-hidden="true"></span>zo-tags
+        </div>
+        <button class="minor" id="refresh">Refresh</button>
+      </div>
     </header>
-    <p id="notice" role="status">Connecting to your machine…</p>
-    <main>
+    <main class="wrap">
+      <p id="notice" role="status">Connecting to your machine…</p>
       <section aria-labelledby="tag-heading">
         <div class="heading">
-          <h2 id="tag-heading">Tags</h2>
-          <button class="primary" id="add" disabled>Add tag</button>
+          <h1 id="tag-heading">Tags</h1>
+          <button class="primary" id="add" disabled>
+            <span aria-hidden="true">+ </span>Add tag
+          </button>
         </div>
-        <div id="tags"></div>
+        <div class="panel">
+          <div class="columns" aria-hidden="true">
+            <span>Tag</span><span>Agent</span><span>Channels</span>
+          </div>
+          <div id="tags"></div>
+        </div>
       </section>
       <section aria-labelledby="channel-heading">
         <div class="heading"><h2 id="channel-heading">Channels</h2></div>
-        <div id="channels"></div>
+        <div id="channels" class="panel"></div>
       </section>
     </main>
     <dialog id="editor" aria-labelledby="editor-title">
@@ -236,7 +440,10 @@
           <div id="checks"></div>
         </fieldset>
         <div class="actions">
-          <button type="button" id="cancel">Cancel</button
+          <button type="button" class="danger" id="remove" hidden>
+            Remove tag
+          </button>
+          <button type="button" class="secondary" id="cancel">Cancel</button
           ><button id="save" class="primary">Save tag</button>
         </div>
         <p id="error" role="alert"></p>
@@ -258,19 +465,20 @@
         return [
           ...state.runtimes.map((r) => [
             r,
-            r === "claude" ? "Claude Code · local" : "Codex · local",
+            { name: r === "claude" ? "Claude Code" : "Codex", source: "Local" },
           ]),
-          ...state.agents.map((a) => ["agent:" + a.id, a.name + " · Zo agent"]),
+          ...state.agents.map((a) => [
+            "agent:" + a.id,
+            { name: a.name, source: "Zo agent" },
+          ]),
         ];
       }
       function renderChannels() {
         el("channels").replaceChildren(
           ...names.map((name) => {
             const channel = state?.channels.find((c) => c.name === name);
-            const card = node("div", ""),
-              title = node("div", "");
+            const card = node("div", "");
             card.className = "channel";
-            title.className = "channel-title";
             const online =
               reachable &&
               Date.now() - state?.heartbeat < 90000 &&
@@ -283,77 +491,73 @@
                   ? "Online"
                   : "Offline",
             );
-            status.className = online ? "online" : "offline";
-            title.append(node("strong", name), status);
-            card.append(title);
-            if (channel)
-              card.append(
-                node(
-                  "small",
-                  (channel.configured ? "Set up" : "Setup needed") +
-                    " · " +
-                    channel.tagCount +
-                    (channel.tagCount === 1 ? " tag" : " tags"),
-                ),
-              );
+            status.className = "status " + (online ? "online" : "offline");
+            const setup = channel
+              ? (channel.configured ? "Set up" : "Setup needed") +
+                " · " +
+                channel.tagCount +
+                (channel.tagCount === 1 ? " tag" : " tags")
+              : "";
+            card.append(node("strong", name), node("small", setup), status);
             return card;
           }),
         );
       }
-      function tagButton(label, handler) {
-        const b = node("button", label);
-        b.onclick = handler;
-        b.disabled = !reachable;
-        return b;
-      }
       function render() {
         renderChannels();
         el("add").disabled = !reachable || !state;
-        el("tags").replaceChildren();
-        if (!state) return;
+        const tags = el("tags");
+        tags.replaceChildren();
+        if (!state || !state.tags.length) {
+          const empty = node(
+            "p",
+            !state ? "Tags unavailable." : "No tags yet.",
+          );
+          empty.className = "empty";
+          tags.append(empty);
+          return;
+        }
         const routeNames = new Map(routes());
         for (const tag of state.tags) {
-          const row = node("div", ""),
-            route = node(
-              "div",
-              routeNames.get(tag.route) || tag.route + " (unavailable)",
-            );
+          const row = node("button", "");
           row.className = "tag";
+          row.disabled = !reachable;
+          row.title = "Edit @" + tag.name;
+          row.onclick = () => edit(tag);
+          const name = node("span", "@" + tag.name);
+          name.className = "tag-name";
+          const label = routeNames.get(tag.route);
+          const route = node("span", label?.name || tag.route);
           route.className = "route";
-          route.append(
-            node("small", tag.channels.join(" · ") || "No channels"),
-          );
-          const actions = node("div", "");
-          actions.className = "actions";
-          actions.append(
-            tagButton("Edit", () => edit(tag)),
-            tagButton("Remove", () => {
-              if (confirm("Remove @" + tag.name + "?"))
-                action({
-                  op: "remove",
-                  name: tag.name,
-                  revision: state.revision,
-                });
-            }),
-          );
-          row.append(node("strong", "@" + tag.name), route, actions);
-          el("tags").append(row);
+          route.append(node("small", label?.source || "Unavailable"));
+          const channels = node("span", tag.channels.join(", ") || "Paused");
+          channels.className = "assignments";
+          const arrow = node("span", "›");
+          arrow.className = "arrow";
+          arrow.setAttribute("aria-hidden", "true");
+          row.append(name, route, channels, arrow);
+          tags.append(row);
         }
-        if (!state.tags.length)
-          el("tags").append(node("small", "No tags yet."));
       }
       function edit(tag) {
         if (busy) return;
         originalName = tag?.name;
+        el("remove").hidden = !tag;
         editRevision = state.revision;
         el("editor-title").textContent = tag ? "Edit @" + tag.name : "Add tag";
         form.elements.name.value = tag ? "@" + tag.name : "";
         const choices = routes();
         if (tag && !choices.some(([id]) => id === tag.route))
-          choices.push([tag.route, tag.route + " (unavailable)"]);
+          choices.push([tag.route, { name: tag.route, source: "Unavailable" }]);
         form.elements.route.replaceChildren(
           ...choices.map(
-            ([id, label]) => new Option(label, id, false, id === tag?.route),
+            ([id, label]) =>
+              new Option(
+                label.name + " · " + label.source,
+                id,
+                false,
+                id === tag?.route,
+              ),
           ),
         );
         el("checks").replaceChildren(
@@ -382,12 +586,14 @@
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "X-Tags-Request": "1",
+              "X-Tags-Request": "2",
             },
             body: JSON.stringify(payload),
           });
           if (res.status === 401)
             throw Error("Reload this page to sign in again.");
+          if (!res.headers.get("content-type")?.includes("application/json"))
+            throw Error("Reload this page to reconnect to your workspace.");
           const data = await res.json();
           if (!res.ok)
             throw Error(data.error || "Could not reach your machine.");
@@ -415,6 +621,10 @@
           channels: new FormData(form).getAll("channel"),
           revision: editRevision,
         });
+      };
+      el("remove").onclick = () => {
+        if (originalName && confirm("Remove @" + originalName + "?"))
+          action({ op: "remove", name: originalName, revision: editRevision });
       };
       el("cancel").onclick = () => editor.close();
       el("add").onclick = () => edit();

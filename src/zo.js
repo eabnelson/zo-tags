@@ -89,12 +89,15 @@ export function client(
       });
       const data = await res.json();
       if (!res.ok || data.error || !("result" in data))
-        throw Error(
-          action +
-            " failed (" +
-            (data.error?.code || res.status) +
-            "). Request " +
-            (data.request_id || "unknown"),
+        throw Object.assign(
+          new Error(
+            action +
+              " failed (" +
+              (data.error?.code || res.status) +
+              "). Request " +
+              (data.request_id || "unknown"),
+          ),
+          { code: data.error?.code },
         );
       return data.result;
     },

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { zipSync, strToU8 } from "fflate";
 import main from "../site/main.py" with { type: "text" };
-import page from "../site/index.html" with { type: "text" };
+import template from "../site/index.html" with { type: "text" };
+import inter from "../site/inter-latin.woff2" with { type: "file" };
+import fontLicense from "../licenses/Inter-OFL.txt" with { type: "text" };
 import { getMeta, setMeta } from "./store.js";
 
 const requirements = {
@@ -36,6 +38,13 @@ export async function publish(db, api, binding) {
     setMeta(db, "publication", state);
   }
   const source = main.replace('"__MACHINE_ID__"', JSON.stringify(machine_id));
+  const font = Buffer.from(await Bun.file(inter).arrayBuffer()).toString(
+    "base64",
+  );
+  const page = template.replace(
+    "url(inter-latin.woff2)",
+    "url(data:font/woff2;base64," + font + ")",
+  );
   const digest = createHash("sha256")
     .update(source)
     .update("\0")
@@ -64,6 +73,7 @@ export async function publish(db, api, binding) {
     const bytes = zipSync({
       "main.py": strToU8(source),
       "index.html": strToU8(page),
+      "Inter-OFL.txt": strToU8(fontLicense),
     });
     const info = await api.call("zo.function.upload_source", { function_id });
     const upload = await fetch(info.upload_url, {
@@ -123,40 +133,79 @@ export async function publish(db, api, binding) {
   await wait(api, function_id, "deployments", state.deploymentId, "ready", () =>
     save({ deploymentId: null }),
   );
-  if (!state.siteId) {
-    const site = await api.call("zo.website.create", {
+  const machineSlug = "zo-tags-" + machine_id.slice(4).toLowerCase();
+  const createSite = (slug) =>
+    api.call("zo.website.create", {
       workspace_id,
-      slug: "zo-tags-" + machine_id.slice(4).toLowerCase(),
-      display_name: "Zo Tags",
+      slug,
+      display_name: "zo-tags",
       visibility: "protected",
       access: "authenticated",
     });
-    save({ siteId: site.id, hostname: site.generated_hostname });
+  if (state.siteId && !state.slug) {
+    const existing = await api.call("zo.website.get", {
+      website_id: state.siteId,
+    });
+    save({ slug: existing.slug });
   }
-  const website_id = state.siteId;
+  if (!state.siteId || state.slug === machineSlug) {
+    let site;
+    let slug = "zo-tags";
+    try {
+      site = await createSite(slug);
+    } catch (error) {
+      if (error.code !== "conflict") throw error;
+      if (!state.siteId) {
+        slug = machineSlug;
+        site = await createSite(slug);
+      }
+    }
+    if (site) {
+      const previous = state.siteId
+        ? { siteId: state.siteId, routeId: state.routeId }
+        : null;
+      save({
+        siteId: site.id,
+        hostname: site.generated_hostname,
+        slug,
+        routeId: null,
+        previous,
+      });
+    }
+  }
   const target = {
     kind: "function",
     function_id,
     deployment_id: state.deploymentId,
   };
+  await publishRoute(api, state, target, (routeId) => save({ routeId }));
+  if (state.previous)
+    await publishRoute(api, state.previous, target, (routeId) =>
+      save({ previous: { ...state.previous, routeId } }),
+    );
+  return "https://" + state.hostname;
+}
+
+async function publishRoute(api, site, target, saveRoute) {
+  const website_id = site.siteId;
   let route;
-  if (!state.routeId) {
-    const site = await api.call("zo.website.get", { website_id });
+  if (!site.routeId) {
+    const metadata = await api.call("zo.website.get", { website_id });
     route = await api.call("zo.website_route.create", {
       website_id,
-      expected_revision: site.revision,
+      expected_revision: metadata.revision,
       path: "/",
       access: "authenticated",
       target,
     });
-    save({ routeId: route.id });
+    saveRoute(route.id);
   } else {
     route = await api.call("zo.website_route.get", {
       website_id,
-      route_id: state.routeId,
+      route_id: site.routeId,
     });
     if (
-      route.target.deployment_id !== state.deploymentId ||
+      route.target.deployment_id !== target.deployment_id ||
       route.access !== "authenticated"
     )
       route = await api.call("zo.website_route.update", {
@@ -173,5 +222,4 @@ export async function publish(db, api, binding) {
       route_id: route.id,
       expected_revision: route.revision,
     });
-  return "https://" + state.hostname;
 }

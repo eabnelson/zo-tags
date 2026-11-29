@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { unzipSync, strFromU8 } from "fflate";
-import { openStore } from "../src/store.js";
+import { getMeta, openStore, setMeta } from "../src/store.js";
 import { publish } from "../src/publish.js";
 
 test("publication builds a bound Function and resumes after a route publish failure", async () => {
@@ -9,6 +9,7 @@ test("publication builds a bound Function and resumes after a route publish fail
     binding = { workspace_id: "wsp_Test", machine_id: "res_Test" };
   let source,
     fail = true,
+    occupied = false,
     route = {
       id: "route",
       revision: 1,
@@ -51,9 +52,14 @@ test("publication builds a bound Function and resumes after a route publish fail
             deployments: [{ id: "deploy", status: "ready" }],
           };
         case "zo.website.create":
-          return { id: "site", generated_hostname: "zo-tags.example" };
+          if (occupied && input.slug === "zo-tags")
+            throw Object.assign(Error("taken"), { code: "conflict" });
+          return {
+            id: input.slug,
+            generated_hostname: input.slug + ".example",
+          };
         case "zo.website.get":
-          return { revision: 1 };
+          return { revision: 1, slug: input.website_id };
         case "zo.website_route.create":
         case "zo.website_route.get":
           return route;
@@ -77,12 +83,46 @@ test("publication builds a bound Function and resumes after a route publish fail
     );
     expect(
       calls.find((x) => x.action === "zo.website.create").input,
-    ).toMatchObject({ visibility: "protected", access: "authenticated" });
+    ).toMatchObject({
+      slug: "zo-tags",
+      display_name: "zo-tags",
+      visibility: "protected",
+      access: "authenticated",
+    });
+    expect(strFromU8(source["index.html"])).toContain(
+      "url(data:font/woff2;base64,d09GMg",
+    );
     expect(strFromU8(source["main.py"])).toContain('MACHINE = "res_Test"');
-    expect(strFromU8(source["index.html"])).toContain("Zo Tags");
+    expect(strFromU8(source["index.html"])).toContain("<title>zo-tags</title>");
     expect(
       calls.find((x) => x.action === "zo.grant.create_own").input.scope,
     ).toEqual({ type: "machine", id: "res_Test" });
+    // A second installation must leave the holder of the short slug alone.
+    const checkpoint = getMeta(db, "publication");
+    setMeta(db, "publication", {
+      ...checkpoint,
+      siteId: null,
+      routeId: null,
+      slug: null,
+    });
+    occupied = true;
+    expect(await publish(db, api, binding)).toBe(
+      "https://zo-tags-test.example",
+    );
+    // When the short slug becomes available, both the new address and the old bookmark serve the app.
+    occupied = false;
+    calls.length = 0;
+    expect(await publish(db, api, binding)).toBe("https://zo-tags.example");
+    expect(
+      calls
+        .filter((x) => x.action === "zo.website_route.create")
+        .map((x) => x.input.website_id),
+    ).toEqual(["zo-tags"]);
+    expect(
+      calls
+        .filter((x) => x.action === "zo.website_route.get")
+        .map((x) => x.input.website_id),
+    ).toEqual(["zo-tags-test"]);
   } finally {
     upload.stop(true);
     db.close();
