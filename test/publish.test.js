@@ -93,7 +93,13 @@ test("publication builds a bound Function and resumes after a route publish fail
       "url(data:font/woff2;base64,d09GMg",
     );
     expect(strFromU8(source["main.py"])).toContain('MACHINE = "res_Test"');
-    expect(strFromU8(source["index.html"])).toContain("<title>zo-tags</title>");
+    const page = strFromU8(source["index.html"]);
+    expect(page).toContain("<title>zo-tags</title>");
+    const icons = [
+      ...page.matchAll(/(?:href|src)="(data:image\/svg\+xml;base64,[^"]+)"/g),
+    ];
+    expect(icons).toHaveLength(2);
+    expect(icons[0][1]).toBe(icons[1][1]);
     expect(
       calls.find((x) => x.action === "zo.grant.create_own").input.scope,
     ).toEqual({ type: "machine", id: "res_Test" });

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
+  <defs>
+    <path id="at" d="M43 51c-5 3-12 4-18 2C13 50 7 42 7 31 7 17 18 7 32 7s23 9 23 22c0 8-4 13-9 13-4 0-6-3-5-9l2-12 M41 26c-1-4-4-6-8-6-6 0-11 5-12 12-1 6 2 10 7 10 6 0 11-6 13-13"/>
+    <linearGradient id="edge" x2=".75" y2="1">
+      <stop stop-color="#446ca5"/><stop offset=".5" stop-color="#244676"/><stop offset="1" stop-color="#132b51"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".12" y1="0" x2=".78" y2="1">
+      <stop stop-color="#a7c9f7"/><stop offset=".25" stop-color="#749fe0"/><stop offset=".55" stop-color="#426db0"/><stop offset="1" stop-color="#274c83"/>
+    </linearGradient>
+    <linearGradient id="glaze" x2=".55" y2="1">
+      <stop stop-color="#e1eeff"/><stop offset=".43" stop-color="#a2c3f2"/><stop offset="1" stop-color="#7299ce"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-6 32 32)">
+    <g stroke="url(#edge)" stroke-width="7.5">
+      <use xlink:href="#at" transform="translate(2.4 3.6)"/>
+      <use xlink:href="#at" transform="translate(1.2 1.8)"/>
+    </g>
+    <use xlink:href="#at" stroke="url(#face)" stroke-width="7.5"/>
+    <use xlink:href="#at" stroke="url(#glaze)" stroke-width="2.1" opacity=".72" transform="translate(-.8 -1.3)"/>
+    <path d="M12 17.4C15.5 11.8 22.2 7.5 29 6.8M23.5 25.2a12 12 0 0 1 6.3-5" stroke="#eef6ff" stroke-width="1.4" opacity=".88" transform="translate(-.8 -1.3)"/>
+  </g>
+</svg>

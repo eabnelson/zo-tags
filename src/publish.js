@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { zipSync, strToU8 } from "fflate";
 import main from "../site/main.py" with { type: "text" };
 import template from "../site/index.html" with { type: "text" };
+import mark from "../site/at-sign.svg" with { type: "text" };
 import inter from "../site/inter-latin.woff2" with { type: "file" };
 import fontLicense from "../licenses/Inter-OFL.txt" with { type: "text" };
 import { getMeta, setMeta } from "./store.js";
@@ -41,10 +42,14 @@ export async function publish(db, api, binding) {
   const font = Buffer.from(await Bun.file(inter).arrayBuffer()).toString(
     "base64",
   );
-  const page = template.replace(
-    "url(inter-latin.woff2)",
-    "url(data:font/woff2;base64," + font + ")",
-  );
+  const icon =
+    "data:image/svg+xml;base64," + Buffer.from(mark).toString("base64");
+  const page = template
+    .replaceAll('"at-sign.svg"', JSON.stringify(icon))
+    .replace(
+      "url(inter-latin.woff2)",
+      "url(data:font/woff2;base64," + font + ")",
+    );
   const digest = createHash("sha256")
     .update(source)
     .update("\0")
