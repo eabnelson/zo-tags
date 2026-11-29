@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>zo-tags</title>
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#f7f8fb" />
+    <meta name="theme-color" content="#fafaf9" />
     <style>
       @font-face {
         font-family: Inter;
@@ -15,13 +15,14 @@
       }
       :root {
         color-scheme: light;
-        --ink: #222331;
-        --muted: #606471;
-        --line: #e1e2ea;
+        --ink: #232525;
+        --muted: #565b5b;
+        --line: #e1e3e1;
         --paper: #fff;
-        --accent: #5648b5;
-        --soft: #f0eefb;
-        --canvas: #f7f8fb;
+        --tag: #234f97;
+        --tag-tint: #edf3fc;
+        --soft: #f0f1ef;
+        --canvas: #fafaf9;
       }
       * {
         box-sizing: border-box;
@@ -57,7 +58,7 @@
         opacity: 0.6;
       }
       :focus-visible {
-        outline: 3px solid #8376cf;
+        outline: 3px solid var(--tag);
         outline-offset: 3px;
       }
       [hidden] {
@@ -105,14 +106,14 @@
         top: 8px;
         width: 13px;
         height: 10px;
-        background: #a79ce0;
+        background: #9c9f9c;
         border-radius: 3px;
         transform: rotate(-24deg);
       }
       .mark::after {
         left: 10px;
         top: 12px;
-        background: var(--accent);
+        background: var(--ink);
       }
       .minor,
       .secondary,
@@ -132,19 +133,19 @@
       .minor:hover,
       .secondary:hover {
         background: var(--soft);
-        color: var(--accent);
+        color: var(--ink);
       }
       .secondary {
         background: white;
         border-color: var(--line);
       }
       .primary {
-        background: var(--accent);
+        background: var(--ink);
         color: white;
-        box-shadow: 0 1px 2px #22223115;
+        box-shadow: 0 1px 2px #23252515;
       }
       .primary:hover {
-        background: #443791;
+        background: #3b3e3e;
       }
       main {
         padding: clamp(32px, 6vw, 64px) 0;
@@ -171,7 +172,7 @@
         border: 1px solid var(--line);
         border-radius: 14px;
         overflow: hidden;
-        box-shadow: 0 2px 5px #29294e04;
+        box-shadow: 0 2px 5px #23252508;
       }
       .columns,
       .tag {
@@ -185,7 +186,7 @@
         padding: 0 22px;
       }
       .columns {
-        background: #fcfcfe;
+        background: var(--canvas);
         color: var(--muted);
         min-height: 39px;
         font-size: 12px;
@@ -206,15 +207,20 @@
         border-top: 1px solid var(--line);
       }
       .tag:hover {
-        background: #f8f7fe;
+        background: var(--canvas);
       }
       .tag:focus-visible {
         outline-offset: -3px;
       }
       .tag-name {
-        font-weight: 600;
-        letter-spacing: -0.035em;
-        color: #41377e;
+        justify-self: start;
+        min-width: 0;
+        max-width: 100%;
+        border-radius: 5px;
+        padding: 3px 6px;
+        background: var(--tag-tint);
+        color: var(--tag);
+        font: 600 13px/1.35 ui-monospace, monospace;
       }
       small,
       .assignments {
@@ -254,10 +260,10 @@
         width: 7px;
         height: 7px;
         border-radius: 50%;
-        background: #9599a5;
+        background: #8b9090;
       }
       .online::before {
-        background: #318368;
+        background: #26835c;
       }
       .empty {
         padding: 20px 22px;
@@ -276,10 +282,10 @@
         border-radius: 16px;
         width: min(430px, calc(100vw - 32px));
         padding: 26px;
-        box-shadow: 0 12px 60px #23263d26;
+        box-shadow: 0 12px 60px #23252526;
       }
       dialog::backdrop {
-        background: #21233860;
+        background: #23252560;
       }
       label.field {
         display: grid;
@@ -295,7 +301,7 @@
       select {
         width: 100%;
         background: white;
-        border: 1px solid #cbccd7;
+        border: 1px solid #c8cbc8;
         border-radius: 8px;
         padding: 9px 10px;
         font-size: 15px;
@@ -326,13 +332,13 @@
         padding: 6px 9px;
       }
       #checks label:has(:checked) {
-        border-color: #c5bee9;
+        border-color: #969b97;
         background: var(--soft);
-        color: #45398f;
+        color: var(--ink);
       }
       input[type="checkbox"] {
         margin: 0;
-        accent-color: var(--accent);
+        accent-color: var(--ink);
       }
       .actions {
         justify-content: flex-end;
