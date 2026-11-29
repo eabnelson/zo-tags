@@ -24,12 +24,10 @@
       h1 { margin: 0; display: flex; align-items: center; justify-content: center; gap: .2em; font-size: clamp(52px, 10vw, 100px); font-weight: 680; line-height: 1.15; letter-spacing: -.055em; }
       h1 img { width: 1.35em; height: 1.35em; }
       p { margin: 22px auto 26px; max-width: 38ch; color: #565b5b; }
-      .actions { display: flex; align-items: center; justify-content: center; gap: 8px; }
-      .actions > * { display: inline-flex; align-items: center; justify-content: center; height: 44px; border-radius: 8px; }
-      button { width: 180px; gap: 8px; color: white; background: #232525; border: 0; font: inherit; font-weight: 550; cursor: pointer; }
-      button:hover { background: #373a3a; }
-      .github { width: 44px; color: #232525; }
-      .github:hover { background: #edeeec; }
+      .actions { display: flex; align-items: center; justify-content: center; }
+      #copy-label { min-width: 8.5em; text-align: right; }
+      .actions :is(button, a) { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; color: inherit; background: transparent; cursor: pointer; }
+      .actions :is(button, a):hover { background: #edeeec; }
       :focus-visible { outline: 3px solid #234f97; outline-offset: 4px; }
       #manual { margin: 18px auto 0; max-width: 460px; text-align: left; }
       #manual textarea { width: 100%; margin-top: 6px; padding: 10px; font: inherit; }
@@ -40,9 +38,9 @@
       <h1><img src="https://raw.githubusercontent.com/eabnelson/zo-tags/v0.2.10/site/at-sign.svg" alt="">Zo Tags</h1>
       <p>Use tags in iMessage, Slack and WhatsApp to talk to agents in your Zo workspace.</p>
       <div class="actions">
-        <button type="button" id="copy" title="Copy setup instructions to paste into your agent">
+        <span id="copy-label" aria-live="polite">Setup Instructions</span>
+        <button type="button" id="copy" aria-label="Copy setup instructions" title="Copy setup instructions to paste into your agent">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M15 5.5v-1A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v10A1.5 1.5 0 0 0 4.5 16h1"/></svg>
-          <span id="copy-label" aria-live="polite">Setup instructions</span>
         </button>
         <a class="github" href="https://github.com/eabnelson/zo-tags" aria-label="Zo Tags on GitHub" title="Zo Tags on GitHub">
           <svg width="23" height="23" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.39 7.39 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
