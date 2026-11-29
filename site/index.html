@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>zo-tags</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='16' y='25' text-anchor='middle' font-family='Arial,sans-serif' font-weight='bold' font-size='30' fill='%23234f97'%3E@%3C/text%3E%3C/svg%3E" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#fafaf9" />
     <style>
@@ -92,28 +93,10 @@
         letter-spacing: -0.055em;
       }
       .mark {
-        width: 30px;
-        height: 30px;
-        border-radius: 9px;
-        background: var(--soft);
-        position: relative;
-      }
-      .mark::before,
-      .mark::after {
-        content: "";
-        position: absolute;
-        left: 8px;
-        top: 8px;
-        width: 13px;
-        height: 10px;
-        background: #9c9f9c;
-        border-radius: 3px;
-        transform: rotate(-24deg);
-      }
-      .mark::after {
-        left: 10px;
-        top: 12px;
-        background: var(--ink);
+        font-size: 29px;
+        font-weight: 650;
+        line-height: 1;
+        letter-spacing: normal;
       }
       .minor,
       .secondary,
@@ -401,7 +384,7 @@
     <header>
       <div class="wrap top">
         <div class="wordmark">
-          <span class="mark" aria-hidden="true"></span>zo-tags
+          <span class="mark" aria-hidden="true">@</span>zo-tags
         </div>
         <button class="minor" id="refresh">Refresh</button>
       </div>

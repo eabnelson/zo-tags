@@ -13,7 +13,7 @@ async def respond(send, status, data, mime=b"application/json"):
     await send({"type": "http.response.start", "status": status, "headers": [
         (b"content-type", mime), (b"cache-control", b"private, no-store"),
         (b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"no-referrer"),
-        (b"content-security-policy", b"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+        (b"content-security-policy", b"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
     ]})
     await send({"type": "http.response.body", "body": body})
 
