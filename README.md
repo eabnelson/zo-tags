@@ -1,16 +1,16 @@
 # Zo Tags
 
-Use `@zo` in an enabled iMessage or WhatsApp conversation to work with your Zo workspace. Everyone in that chat can invoke the tags assigned to its channel. The reply comes back to the same conversation.
+Use `@zo` in an enabled iMessage or WhatsApp conversation to work with your Zo workspace. Everyone in that chat can invoke the tags assigned to its channel. Zo Tags replies from your own messaging account in the same conversation.
 
 The download runs as a background service on an enrolled Mac. A protected Website in your Zo workspace lets you add, rename and remove tags, choose their agents and channels, and see which channels are set up. Each tag can use Claude Code or Codex on the Mac, with Zo MCP attached on every turn, or run a specific workspace Agent. Local turns use your signed-in subscription. Workspace Agent turns use that Agent’s workspace billing and grants.
 
-This branch contains the independent channel adapters. Build from source to test them. During upgrades, run `zo-tags chats list` and enable any conversation that appears with a new ID. Your WhatsApp linked-device store stays on the Mac.
+After upgrading, run `zo-tags chats list` and enable any conversation that appears with a new ID. Your WhatsApp linked-device store stays on the Mac.
 
 ## Install on a connected Mac
 
 Use macOS 15 or newer, an active [Zo connected machine](https://cloud.zo.computer), and a locally signed-in `claude` or `codex`. If you still need to enroll, use the workspace CLI’s `zo machine enroll --workspace <workspace>`. The connector and Zo Tags must run as the same macOS user.
 
-1. Build this development version using the commands under **Build and test**. Run `dist/zo-tags setup` in step 3. After setup, the installed executable is `~/.local/share/zo-tags/zo-tags`. Use that path for the commands below.
+1. Download [install.sh](https://github.com/eabnelson/zo-tags/releases/latest/download/install.sh) on the Mac and run `sh install.sh` from the download directory. The installer selects the archive for your Mac, verifies its checksum, and installs `~/.local/bin/zo-tags`.
 2. Give the machine principal the workspace access you want everyone in enabled chats to use. Setup checks `zo.workspace.get`. Workspace Agent routes also need permission to list agents, send to the chosen Agent, and read the resulting message and session history.
 3. Sign in once with `zo login --profile zo-tags-setup` as the human who will own the Website. Use an account that can publish Functions and Websites and share use of this machine. Run `zo-tags setup`. If both subscriptions are signed in, the default is Claude Code. Pass `--runtime codex` to choose Codex. For multiple enrollments, add `--machine res_ID`.
 4. Open the URL printed by setup. Under **Tags**, choose an agent and the channels where each tag works. You can select channels marked **Set up**. Saving an existing tag drops assignments to channels that are no longer set up. Leave all channels unchecked to pause a tag.
@@ -21,8 +21,7 @@ Setup runs one workspace-read probe using the selected subscription, publishes t
 ## Connect your channels
 
 - **iMessage** — Sign in to Messages. Install [imsg](https://github.com/steipete/imsg) with `brew install steipete/tap/imsg`. Grant macOS Full Disk Access to the process responsible for reading Messages and allow Automation to control Messages when prompted. Verify the channel status on the Website. Messages addressed from your Mac and other participants are eligible.
-- **WhatsApp** — Install [wacli](https://github.com/openclaw/wacli) with `brew install openclaw/tap/wacli` and run `zo-tags connect whatsapp`. Scan the QR in WhatsApp → Linked devices. New pairings from main appear as **Zo Tags**. Zo Tags runs wacli directly. WhatsApp may restrict accounts that use it.
-- **Slack** — Unavailable on this development branch. Existing Slack bot settings are ignored.
+- **WhatsApp** — Install [wacli](https://github.com/openclaw/wacli) with `brew install openclaw/tap/wacli` and run `zo-tags connect whatsapp`. Scan the QR in WhatsApp → Linked devices. New pairings appear as **Zo Tags**. Zo Tags runs wacli directly. WhatsApp may restrict accounts that use it.
 
 Chat discovery stores identifiers and labels on the Mac. New chats start disabled. Only a tagged message from an enabled chat is submitted as a request. Replies are text, and every request starts a fresh turn. Participants can ask for anything the machine’s Zo grants allow, including changes to workspace resources. Disabling a chat prevents subsequent replies and new invocations. Work already started can have effects.
 

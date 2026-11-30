@@ -11,6 +11,7 @@ import {
   handle,
   matchTag,
   setChatEnabled,
+  listChats,
 } from "../src/store.js";
 import { agentTurn, listAgents, client } from "../src/zo.js";
 import { mcpBridge } from "../src/runtime.js";
@@ -106,7 +107,7 @@ test("tag edits, renames and removals apply per channel in enabled chats", async
     op: "save",
     name: "review",
     route: "agent:res_A",
-    channels: ["Slack"],
+    channels: ["WhatsApp"],
   };
   edit(save);
   expect(() => edit(save)).toThrow("already exists");
@@ -121,7 +122,7 @@ test("tag edits, renames and removals apply per channel in enabled chats", async
     name: "draft",
     channels: ["iMessage"],
   });
-  expect(matchTag(db, "@review", "Slack")).toBeUndefined();
+  expect(matchTag(db, "@review", "WhatsApp")).toBeUndefined();
   await handle(db, event({ text: "@draft hello" }), async () => {
     edit({ ...save, originalName: "draft", name: "draft", channels: [] });
     return "withdrawn";
@@ -134,12 +135,11 @@ test("tag edits, renames and removals apply per channel in enabled chats", async
 });
 test("channel cards distinguish setup from live health and count assigned tags", () => {
   const { db } = fixture();
-  setMeta(db, "channels", { WhatsApp: "connected", Slack: "reconnecting" });
-  setMeta(db, "channelSetup", { WhatsApp: true, Slack: true });
+  setMeta(db, "channels", { WhatsApp: "connected", iMessage: "reconnecting" });
+  setMeta(db, "channelSetup", { WhatsApp: true, iMessage: true });
   setMeta(db, "heartbeat", Date.now());
   expect(snapshot(db).channels).toEqual([
-    { name: "iMessage", configured: false, online: false, tagCount: 1 },
-    { name: "Slack", configured: true, online: false, tagCount: 1 },
+    { name: "iMessage", configured: true, online: false, tagCount: 1 },
     { name: "WhatsApp", configured: true, online: true, tagCount: 1 },
   ]);
   setMeta(db, "heartbeat", Date.now() - 90001);
@@ -161,6 +161,19 @@ test("tag saves require current channel setup, even for previously assigned chan
   edit({ ...save, originalName: "pilot", channels: [] });
   expect(snapshot(db).tags.find(tag => tag.name === "pilot").channels).toEqual([]);
 });
+test("legacy Slack assignments stay inactive without widening access on upgrade", () => {
+  const { db } = fixture();
+  db.query("UPDATE tags SET channels=? WHERE name='zo'").run('["iMessage","Slack"]');
+  db.query("INSERT INTO tags VALUES (?,?,?)").run("old", "claude", '["Slack"]');
+  db.query("INSERT INTO chats VALUES (?,?,?,?,?)").run("old-chat", "Slack", "Old", 1, 0);
+  expect(snapshot(db).tags.map(tag => [tag.name, tag.channels])).toEqual([
+    ["old", []], ["zo", ["iMessage"]],
+  ]);
+  expect(listChats(db)).toEqual([]);
+  expect(() => setChatEnabled(db, "old-chat", true)).toThrow("Unknown conversation");
+  expect(matchTag(db, "@old", "Slack")).toBeUndefined();
+  db.close();
+});
 test("upgrading preserves old routes, disabled chats and a removed default tag", () => {
   const dir = mkdtempSync(join(tmpdir(), "zo-tags-upgrade-"));
   const path = join(dir, "settings.db");
@@ -179,7 +192,7 @@ test("upgrading preserves old routes, disabled chats and a removed default tag",
         {
           name: "pilot",
           route: "claude",
-          channels: ["iMessage", "Slack", "WhatsApp"],
+          channels: ["iMessage", "WhatsApp"],
         },
       ]);
       expect(upgraded.query("SELECT enabled FROM chats").get().enabled).toBe(0);

@@ -15,6 +15,7 @@ import {
   openStore,
   handle,
   getMeta,
+  channelNames,
   setMeta,
   snapshot,
   administerRequest,
@@ -37,7 +38,7 @@ const verb = argv[0] || "help";
 const option = (k) =>
   argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined;
 const installed = join(homedir(), ".local", "share", "zo-tags", "zo-tags");
-const help = `Zo Tags 0.3.0-dev.1
+const help = `Zo Tags 0.3.0
   zo-tags setup [--machine res_ID] [--runtime claude|codex] [--profile NAME]
   zo-tags connect whatsapp [--machine res_ID]
   zo-tags status [--machine res_ID]
@@ -193,7 +194,6 @@ async function daemon(db, id, dir, binding) {
   };
   process.once("SIGTERM", finish);
   process.once("SIGINT", finish);
-  status("Slack", "Slack is unavailable in this build.", false);
   await Promise.all([
     supervise("iMessage", (status) => startMessages(db, receive, status)),
     supervise("WhatsApp", (status) => startWhatsapp(dir, receive, status)),
@@ -201,7 +201,7 @@ async function daemon(db, id, dir, binding) {
 }
 async function main() {
   if (["help", "--help", "-h", "--version"].includes(verb))
-    return console.log(verb === "--version" ? "0.3.0-dev.1" : help);
+    return console.log(verb === "--version" ? "0.3.0" : help);
   if (process.platform !== "darwin")
     throw Error("The first Zo Tags release supports macOS.");
   const admin = verb === "tag-admin" || verb === "admin";
@@ -235,7 +235,8 @@ async function main() {
       JSON.stringify(
         {
           ...publicState(db, id),
-          channelDetails: getMeta(db, "channels", {}),
+          channelDetails: Object.fromEntries(Object.entries(getMeta(db, "channels", {}))
+            .filter(([channel]) => channelNames.includes(channel))),
           chats: listChats(db),
           website: getMeta(db, "publication", {}).hostname,
         },

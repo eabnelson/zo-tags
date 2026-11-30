@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 
-export const channelNames = ["iMessage", "Slack", "WhatsApp"];
+export const channelNames = ["iMessage", "WhatsApp"];
 
 export const root = join(
   homedir(),
@@ -52,8 +52,8 @@ export function openStore(file, initialRuntime) {
       db.query("INSERT OR IGNORE INTO meta VALUES ('initialized','1')").run()
         .changes
     )
-      db.query("INSERT INTO tags(name,route) VALUES ('zo',?)").run(
-        initialRuntime,
+      db.query("INSERT INTO tags(name,route,channels) VALUES ('zo',?,?)").run(
+        initialRuntime, JSON.stringify(channelNames),
       );
   }).immediate();
   return db;
@@ -71,15 +71,15 @@ export function getMeta(db, key, fallback) {
 export function listChats(db) {
   return db
     .query(
-      "SELECT id,channel,label,enabled FROM chats ORDER BY enabled DESC,label",
+      "SELECT id,channel,label,enabled FROM chats WHERE channel IN (?,?) ORDER BY enabled DESC,label",
     )
-    .all();
+    .all(...channelNames);
 }
 export function setChatEnabled(db, id, enabled) {
   if (
     !db
-      .query("UPDATE chats SET enabled=?,since=? WHERE id=?")
-      .run(+enabled, Date.now(), id).changes
+      .query("UPDATE chats SET enabled=?,since=? WHERE id=? AND channel IN (?,?)")
+      .run(+enabled, Date.now(), id, ...channelNames).changes
   )
     throw Error("Unknown conversation. Use zo-tags chats list.");
 }
@@ -90,7 +90,7 @@ export function snapshot(db) {
   const tags = db
     .query("SELECT name,route,channels FROM tags ORDER BY name")
     .all()
-    .map((tag) => ({ ...tag, channels: JSON.parse(tag.channels) }));
+    .map((tag) => ({ ...tag, channels: JSON.parse(tag.channels).filter(name => channelNames.includes(name)) }));
   return {
     tags,
     channels: channelNames.map((name) => {
@@ -168,6 +168,7 @@ export function administerRequest(db, request) {
     .immediate();
 }
 export function matchTag(db, text, channel) {
+  if (!channelNames.includes(channel)) return;
   for (const hit of text.matchAll(
     /(?:^|[^\p{L}\p{N}_@.\-])@([a-z0-9_-]{1,32})(?![\p{L}\p{N}_-])/giu,
   )) {
