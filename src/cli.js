@@ -27,9 +27,9 @@ import { subscriptions, localTurn, command } from "./runtime.js";
 import {
   startMessages,
   startWhatsapp,
-  startSlack,
   whatsapp,
 } from "./channels.js";
+import { connectSlackDesktop, startSlackDesktop } from "./slack-desktop.js";
 import { publish } from "./publish.js";
 
 process.umask(0o077);
@@ -38,16 +38,17 @@ const verb = argv[0] || "help";
 const option = (k) =>
   argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined;
 const installed = join(homedir(), ".local", "share", "zo-tags", "zo-tags");
-const help = `Zo Tags 0.2.11
+const help = `Zo Tags 0.2.12
   zo-tags setup [--machine res_ID] [--runtime claude|codex] [--profile NAME]
-  zo-tags connect whatsapp|slack [--machine res_ID]
+  zo-tags connect whatsapp [--machine res_ID]
+  zo-tags connect slack [--list | --workspace ID] [--machine res_ID]
   zo-tags status [--machine res_ID]
   zo-tags chats list|enable ID|disable ID [--machine res_ID]
   zo-tags start|stop [--machine res_ID]
 
 Setup uses an active Zo machine enrollment and an authorized Zo CLI profile
 (default: zo-tags-setup) to publish your protected workspace website.
-Slack pairing reads SLACK_APP_TOKEN and SLACK_BOT_TOKEN from the environment.`;
+Slack connects a signed-in workspace in the direct-download Slack desktop app.`;
 
 async function machineId() {
   if (option("--machine")) return option("--machine");
@@ -115,7 +116,16 @@ async function start(id) {
 <key>StandardErrorPath</key><string>${esc(join(dir, "service.log"))}</string></dict></plist>`,
   );
   await stop(id);
-  await command("/bin/launchctl", ["bootstrap", domain, plist]);
+  // bootout may return before launchd has released the old label (bootstrap EIO).
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await command("/bin/launchctl", ["bootstrap", domain, plist]);
+      break;
+    } catch (error) {
+      if (error.message !== "launchctl exited 5" || attempt >= 5) throw error;
+      await Bun.sleep(200 * (attempt + 1));
+    }
+  }
 }
 async function installBinary() {
   if (process.execPath === installed) return;
@@ -151,17 +161,17 @@ async function daemon(db, id, dir, binding) {
     );
   const closed = new AbortController();
   const closeHandlers = new Set();
-  async function supervise(name, open) {
+  async function supervise(name, open, report = (value, configured) => status(name, value, configured)) {
     while (!closed.signal.aborted) {
       let sub;
       try {
-        status(name, "starting");
-        sub = await open((v, configured) => status(name, v, configured));
+        report("starting");
+        sub = await open(report);
         closeHandlers.add(sub);
         await sub.terminated;
-        status(name, "disconnected");
+        report("disconnected");
       } catch (error) {
-        status(name, error.message);
+        report(error.message);
       } finally {
         if (sub) {
           closeHandlers.delete(sub);
@@ -195,17 +205,29 @@ async function daemon(db, id, dir, binding) {
   };
   process.once("SIGTERM", finish);
   process.once("SIGINT", finish);
+  const workspaces = getMeta(db, "slackWorkspaces", []);
+  const slackStates = {};
+  setMeta(db, "slackWorkspaceHealth", slackStates);
+  const slackJobs = workspaces.map(workspace => supervise("Slack",
+    report => startSlackDesktop(dir, key, workspace, db, receive, report),
+    value => {
+      slackStates[workspace.id] = value;
+      setMeta(db, "slackWorkspaceHealth", slackStates);
+      const online = Object.values(slackStates).some(v => v === "listening" || v === "connected");
+      status("Slack", online ? "listening" : value, true);
+    },
+  ));
+  if (!workspaces.length)
+    status("Slack", "Connect a Slack user account to enable replies.", false);
   await Promise.all([
     supervise("iMessage", (status) => startMessages(dir, key, receive, status)),
     supervise("WhatsApp", (status) => startWhatsapp(dir, key, receive, status)),
-    supervise("Slack", (status) =>
-      startSlack(getMeta(db, "slack"), receive, status),
-    ),
+    ...slackJobs,
   ]);
 }
 async function main() {
   if (["help", "--help", "-h", "--version"].includes(verb))
-    return console.log(verb === "--version" ? "0.2.11" : help);
+    return console.log(verb === "--version" ? "0.2.12" : help);
   if (process.platform !== "darwin")
     throw Error("The first Zo Tags release supports macOS.");
   const admin = verb === "tag-admin" || verb === "admin";
@@ -274,13 +296,17 @@ async function main() {
         }
       }
     } else if (argv[1] === "slack") {
-      const app = process.env.SLACK_APP_TOKEN,
-        bot = process.env.SLACK_BOT_TOKEN;
-      if (!app?.startsWith("xapp-") || !bot?.startsWith("xoxb-"))
-        throw Error(
-          "Set SLACK_APP_TOKEN and SLACK_BOT_TOKEN for this command.",
-        );
-      setMeta(db, "slack", { app, bot });
+      const linked = await connectSlackDesktop(dir, key, {
+        list: argv.includes("--list"), workspace: option("--workspace"),
+      });
+      if (!linked) return;
+      db.transaction(() => {
+        const entries = getMeta(db, "slackWorkspaces", []).filter(item => item.id !== linked.id);
+        setMeta(db, "slackWorkspaces", [...entries, linked]);
+        setMeta(db, "revision", getMeta(db, "revision", 0) + 1);
+        db.query("DELETE FROM meta WHERE key='slack'").run();
+      }).immediate();
+      console.log("Connected Slack workspace " + linked.label + ".");
       await start(id);
     } else throw Error("Choose whatsapp or slack.");
     return console.log("Channel configured.");

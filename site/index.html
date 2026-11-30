@@ -228,7 +228,7 @@
       }
       .channel {
         display: grid;
-        grid-template-columns: minmax(95px, 1fr) minmax(100px, 2.6fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
         gap: 16px;
         padding: 16px 22px;
@@ -252,7 +252,7 @@
         border-radius: 50%;
         background: #8b9090;
       }
-      .online::before {
+      .status.configured::before {
         background: #26835c;
       }
       .empty {
@@ -329,6 +329,10 @@
         background: var(--soft);
         color: var(--ink);
       }
+      #checks label:has(:disabled) {
+        color: var(--muted);
+        cursor: default;
+      }
       input[type="checkbox"] {
         margin: 0;
         accent-color: var(--ink);
@@ -373,16 +377,7 @@
           grid-row: 1 / 4;
         }
         .channel {
-          grid-template-columns: 1fr auto;
-          gap: 1px 10px;
           padding: 13px 16px;
-        }
-        .channel small {
-          grid-column: 1;
-        }
-        .channel .status {
-          grid-column: 2;
-          grid-row: 1 / 3;
         }
         dialog {
           padding: 20px;
@@ -471,8 +466,8 @@
         return [
           "Help me set up zo-tags for my Zo workspace at " + location.origin + ". " + target,
           "Walk me through one step at a time. Use the terminal on that Mac to do the setup you can. Start by checking the existing installation, Zo connection, signed-in Claude Code or Codex subscription, and zo-tags status. Preserve my existing tags and working connections.",
-          "Ask which channel I want to use first. Follow the project instructions at https://github.com/eabnelson/zo-tags#install-on-a-connected-mac for installation and channel setup. For iMessage, help me grant Full Disk Access to ~/.local/share/zo-tags/zo-tags. For WhatsApp, guide me through scanning the pairing QR code. For Slack, guide me through connecting and inviting the app, using tokens entered locally.",
-          "Once the channel is online, help me choose an existing tag or configure one for that channel. Ask which conversation to enable and explain that everyone in it can use its tags. Have me send a plain message there for discovery, then use zo-tags chats list and zo-tags chats enable with its ID on the Mac.",
+          "Ask which channel I want to use first. Follow the project instructions at https://github.com/eabnelson/zo-tags#install-on-a-connected-mac for installation and channel setup. For iMessage, help me grant Full Disk Access to ~/.local/share/zo-tags/zo-tags. For WhatsApp, guide me through scanning the pairing QR code. For Slack, use zo-tags connect slack to let me choose a signed-in workspace in the direct-download Slack desktop app.",
+          "Once the channel shows Set up, help me choose an existing tag or configure one for that channel. Ask which conversation to enable and explain that everyone in it can use its tags. Have me send a message there for discovery (include the configured tag in Slack), then use zo-tags chats list and zo-tags chats enable with its ID on the Mac.",
           "Give me a test message using the actual tag and ask me to send it in that conversation. Verify that the reply identifies my workspace using Zo tools. If it fails, check channel health, chat enablement, tag routing and the agent connection, then help me retry."
         ].join("\n\n");
       }
@@ -528,26 +523,32 @@
           ]),
         ];
       }
-      function setChannelStatus(element, channel) {
-        const online = reachable && Date.now() - state?.heartbeat < 90000 && channel?.online;
-        element.textContent = !state && busy ? "Checking…" : online ? "Online" : "Offline";
-        element.className = "status " + (online ? "online" : "offline");
+      function destinations() {
+        return names.flatMap(name => {
+          if (name === "Slack" && state?.slackWorkspaces?.length)
+            return state.slackWorkspaces.map(workspace => ({
+              key: "Slack:" + workspace.id,
+              name: "Slack · " + workspace.label + (state.slackWorkspaces.some(
+                other => other.id !== workspace.id && other.label === workspace.label,
+              ) ? " (" + workspace.id.slice(0, 8) + ")" : ""),
+              channel: workspace,
+            }));
+          return [{ key: name, name, channel: state?.channels.find(c => c.name === name) }];
+        });
+      }
+      function assigned(tag, key) {
+        return tag.channels.includes(key) || (key.startsWith("Slack:") && tag.channels.includes("Slack"));
       }
       function renderChannels() {
         el("channels").replaceChildren(
-          ...names.map((name) => {
-            const channel = state?.channels.find((c) => c.name === name);
+          ...destinations().map(({ name, channel }) => {
             const card = node("div", "");
             card.className = "channel";
-            const status = node("small", "");
-            setChannelStatus(status, channel);
-            const setup = channel
-              ? (channel.configured ? "Set up" : "Setup needed") +
-                " · " +
-                channel.tagCount +
-                (channel.tagCount === 1 ? " tag" : " tags")
-              : "";
-            card.append(node("strong", name), node("small", setup), status);
+            const status = node("small", channel
+              ? (channel.configured ? "Set up" : "Not set up")
+              : (busy ? "Checking…" : "Unavailable"));
+            status.className = channel?.configured ? "status configured" : "status";
+            card.append(node("strong", name), status);
             return card;
           }),
         );
@@ -579,7 +580,9 @@
           const route = node("span", label.name);
           route.className = "route";
           route.append(node("small", label.source));
-          const channels = node("span", tag.channels.join(", ") || "Paused");
+          const channels = node("span", destinations()
+            .filter(d => d.channel?.configured && assigned(tag, d.key))
+            .map(d => d.name).join(", ") || "Paused");
           channels.className = "assignments";
           const arrow = node("span", "›");
           arrow.className = "arrow";
@@ -610,16 +613,15 @@
           ),
         );
         el("checks").replaceChildren(
-          ...names.map((name) => {
+          ...destinations().map(({ key, name, channel }) => {
             const label = node("label", ""),
               input = document.createElement("input");
             input.type = "checkbox";
             input.name = "channel";
-            input.value = name;
-            input.checked = tag
-              ? tag.channels.includes(name)
-              : state.channels.some((c) => c.name === name && c.configured);
-            label.append(input, name);
+            input.value = key;
+            input.disabled = !channel?.configured;
+            input.checked = !input.disabled && (!tag || assigned(tag, key));
+            label.append(input, input.disabled ? name + " · Not set up" : name);
             return label;
           }),
         );
@@ -635,7 +637,7 @@
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "X-Tags-Request": "2",
+              "X-Tags-Request": "3",
             },
             body: JSON.stringify(payload),
           });

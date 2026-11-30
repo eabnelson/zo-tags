@@ -20,7 +20,7 @@ class Website(unittest.IsolatedAsyncioTestCase):
             calls.append(json_body)
             return {"result": {"stdout": '{"revision":1}', "exit_code": 0}}
         scope = dict(method=method, path=path, state={"zo": SimpleNamespace(visitor=visitor, zo=SimpleNamespace(request=invoke))},
-                     headers=headers if headers is not None else [(b"x-tags-request", b"2"), (b"content-type", b"application/json")])
+                     headers=headers if headers is not None else [(b"x-tags-request", b"3"), (b"content-type", b"application/json")])
         async def receive():
             return {"type": "http.request", "body": body}
         async def send(message):

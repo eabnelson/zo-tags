@@ -30,9 +30,9 @@ async def app(scope, receive, send):
         return await respond(send, 404, {"error": "Unknown route."})
     headers = dict(scope["headers"])
     # A cross-origin form cannot supply this header. We expose no CORS grants.
-    if headers.get(b"x-tags-request") == b"1":
+    if headers.get(b"x-tags-request") in (b"1", b"2"):
         return await respond(send, 409, {"error": "A new version of zo-tags is live. Reload this browser tab."})
-    if headers.get(b"x-tags-request") != b"2" or headers.get(b"content-type") != b"application/json":
+    if headers.get(b"x-tags-request") != b"3" or headers.get(b"content-type") != b"application/json":
         return await respond(send, 403, {"error": "Open the Zo Tags website to change settings."})
     body = bytearray()
     while True:

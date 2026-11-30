@@ -20,6 +20,7 @@ function fixture() {
     calls = [],
     replies = [];
   setMeta(db, "runtimes", ["codex", "claude"]);
+  setMeta(db, "channelSetup", { iMessage: true, Slack: true, WhatsApp: true });
   setMeta(db, "agents", [{ id: "res_A", name: "Editor" }]);
   const edit = (req) =>
     administerRequest(db, { ...req, revision: snapshot(db).revision });
@@ -99,13 +100,14 @@ test("tag matching handles punctuation, case and word boundaries", () => {
 });
 test("tag edits, renames and removals apply per channel in enabled chats", async () => {
   const { db, edit, event, run, replies } = fixture();
+  setMeta(db, "slackWorkspaces", [{ id: "example", label: "Example" }]);
   await handle(db, event(), run);
   setChatEnabled(db, "chat", true);
   const save = {
     op: "save",
     name: "review",
     route: "agent:res_A",
-    channels: ["Slack"],
+    channels: ["Slack:example"],
   };
   edit(save);
   expect(() => edit(save)).toThrow("already exists");
@@ -133,6 +135,7 @@ test("tag edits, renames and removals apply per channel in enabled chats", async
 });
 test("channel cards distinguish setup from live health and count assigned tags", () => {
   const { db } = fixture();
+  setMeta(db, "slackWorkspaces", [{ id: "example", label: "Example" }]);
   setMeta(db, "channels", { WhatsApp: "connected", Slack: "reconnecting" });
   setMeta(db, "channelSetup", { WhatsApp: true, Slack: true });
   setMeta(db, "heartbeat", Date.now());
@@ -143,6 +146,32 @@ test("channel cards distinguish setup from live health and count assigned tags",
   ]);
   setMeta(db, "heartbeat", Date.now() - 90001);
   expect(snapshot(db).channels.every((c) => !c.online)).toBe(true);
+});
+test("an old bot connection cannot enable Slack or accept tag assignments", () => {
+  const { db, edit } = fixture();
+  setMeta(db, "slack", { app: "legacy", bot: "legacy" });
+  setMeta(db, "heartbeat", Date.now());
+  setMeta(db, "channels", { Slack: "listening" });
+  expect(snapshot(db).channels.find(ch => ch.name === "Slack"))
+    .toMatchObject({ configured: false, online: false });
+  expect(() => edit({ op: "save", name: "pilot", route: "codex", channels: ["Slack"] }))
+    .toThrow("set up");
+});
+test("tag saves require current channel setup, even for previously assigned channels", () => {
+  const { db, edit } = fixture();
+  const save = { op: "save", name: "pilot", route: "codex", channels: ["iMessage"] };
+  setMeta(db, "channelSetup", { iMessage: true, Slack: false, WhatsApp: false });
+  setMeta(db, "channels", { iMessage: "reconnecting", WhatsApp: "connected" });
+  const before = snapshot(db);
+  expect(() => edit({ ...save, channels: ["iMessage", "WhatsApp"] })).toThrow("set up");
+  expect(() => edit({ ...save, name: "zo", originalName: "zo", channels: ["Slack"] })).toThrow("set up");
+  expect(snapshot(db)).toEqual(before);
+  edit(save);
+  const revision = snapshot(db).revision;
+  setMeta(db, "channelSetup", { iMessage: false });
+  expect(() => administerRequest(db, { ...save, originalName: "pilot", revision })).toThrow("set up");
+  edit({ ...save, originalName: "pilot", channels: [] });
+  expect(snapshot(db).tags.find(tag => tag.name === "pilot").channels).toEqual([]);
 });
 test("upgrading preserves old routes, disabled chats and a removed default tag", () => {
   const dir = mkdtempSync(join(tmpdir(), "zo-tags-upgrade-"));
@@ -262,4 +291,36 @@ test("a different connector identity fails closed", async () => {
   await expect(api.call("zo.workspace.get", {})).rejects.toThrow(
     "Workspace connection changed",
   );
+});
+
+test("Slack workspace assignments isolate matching, counts and replies after an edit", async () => {
+  const db = openStore(":memory:", "claude");
+  try {
+    const a = "a".repeat(32), b = "b".repeat(32);
+    setMeta(db, "slackWorkspaces", [{id:a, label:"Studio"}, {id:b, label:"Test"}]);
+    setMeta(db, "runtimes", ["claude"]);
+    setMeta(db, "heartbeat", Date.now());
+    setMeta(db, "slackWorkspaceHealth", {[a]:"connected", [b]:"reconnecting"});
+    expect(matchTag(db, "@zo hello", "Slack", b)?.name).toBe("zo");
+    const edit = ids => administerRequest(db, {op:"save", name:"zo", originalName:"zo",
+      revision:snapshot(db).revision, route:"claude", channels:ids.map(id => "Slack:" + id)});
+    edit([a]);
+    expect(() => administerRequest(db, { op: "save", name: "wildcard", route: "claude",
+      revision: snapshot(db).revision, channels: ["Slack"] })).toThrow("connected Slack workspace");
+    expect(matchTag(db, "@zo", "Slack", b)).toBeUndefined();
+    expect(matchTag(db, "@zo", "Slack")).toBeUndefined();
+    expect(matchTag(db, "@zo", "Slack", a)?.name).toBe("zo");
+    expect(() => edit(["unlinked"])).toThrow("connected Slack workspace");
+    expect(snapshot(db).slackWorkspaces.map(w => [w.online,w.tagCount])).toEqual([[true,1],[false,0]]);
+    const replies = [];
+    const event = () => ({id:"chat",label:"Studio chat",channel:"Slack",workspaceId:a,
+      message:crypto.randomUUID(),text:"@zo hi",time:Date.now(),reply:t=>replies.push(t)});
+    await handle(db,event(),()=>{throw Error("disabled");});
+    setChatEnabled(db,"chat",true);
+    await handle(db,event(),async()=>{edit([b]);return "answer";});
+    expect(replies).toBeEmpty();
+    expect(snapshot(db).slackWorkspaces.map(w=>w.tagCount)).toEqual([0,1]);
+    setMeta(db,"heartbeat",0);
+    expect(snapshot(db).slackWorkspaces.every(w=>!w.online)).toBe(true);
+  } finally { db.close(); }
 });
