@@ -29,7 +29,10 @@ test("all transports retain the observed reply destination and suppress echoes",
     createProntoMessages: () => provider("imessage"),
   }));
   mock.module("pronto-whatsapp", () => ({
-    createProntoWhatsapp: () => provider("whatsapp"),
+    createProntoWhatsapp: (options) => {
+      expect(options.deviceLabel).toBe("Zo Tags");
+      return provider("whatsapp");
+    },
   }));
   let socket;
   mock.module("@slack/socket-mode", () => ({
