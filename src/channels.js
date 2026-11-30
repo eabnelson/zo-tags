@@ -16,6 +16,7 @@ function delivered(result) {
 export function whatsapp(dir, key) {
   return createProntoWhatsapp({
     wacliPath: binary("wacli"),
+    deviceLabel: "Zo Tags",
     storeDir: join(dir, "whatsapp"),
     statePath: join(dir, "whatsapp.json"),
     referenceKey: key,

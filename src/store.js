@@ -137,12 +137,13 @@ export function administerRequest(db, request) {
           !(original && original.route === request.route)
         )
           throw Error("Choose an available runtime or workspace agent.");
+        const allowed = snapshot(db).channels.filter(ch => ch.configured).map(ch => ch.name);
         const channels = request.channels;
         if (
           !Array.isArray(channels) ||
-          channels.some((ch) => !channelNames.includes(ch))
+          channels.some((ch) => !allowed.includes(ch))
         )
-          throw Error("Choose channels from iMessage, Slack and WhatsApp.");
+          throw Error("Choose a channel that is set up. Refresh to see current choices.");
         const selected = JSON.stringify(
           channelNames.filter((ch) => channels.includes(ch)),
         );

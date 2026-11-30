@@ -20,6 +20,7 @@ function fixture() {
     calls = [],
     replies = [];
   setMeta(db, "runtimes", ["codex", "claude"]);
+  setMeta(db, "channelSetup", { iMessage: true, Slack: true, WhatsApp: true });
   setMeta(db, "agents", [{ id: "res_A", name: "Editor" }]);
   const edit = (req) =>
     administerRequest(db, { ...req, revision: snapshot(db).revision });
@@ -143,6 +144,22 @@ test("channel cards distinguish setup from live health and count assigned tags",
   ]);
   setMeta(db, "heartbeat", Date.now() - 90001);
   expect(snapshot(db).channels.every((c) => !c.online)).toBe(true);
+});
+test("tag saves require current channel setup, even for previously assigned channels", () => {
+  const { db, edit } = fixture();
+  const save = { op: "save", name: "pilot", route: "codex", channels: ["iMessage"] };
+  setMeta(db, "channelSetup", { iMessage: true, Slack: false, WhatsApp: false });
+  setMeta(db, "channels", { iMessage: "reconnecting", WhatsApp: "connected" });
+  const before = snapshot(db);
+  expect(() => edit({ ...save, channels: ["iMessage", "WhatsApp"] })).toThrow("set up");
+  expect(() => edit({ ...save, name: "zo", originalName: "zo", channels: ["Slack"] })).toThrow("set up");
+  expect(snapshot(db)).toEqual(before);
+  edit(save);
+  const revision = snapshot(db).revision;
+  setMeta(db, "channelSetup", { iMessage: false });
+  expect(() => administerRequest(db, { ...save, originalName: "pilot", revision })).toThrow("set up");
+  edit({ ...save, originalName: "pilot", channels: [] });
+  expect(snapshot(db).tags.find(tag => tag.name === "pilot").channels).toEqual([]);
 });
 test("upgrading preserves old routes, disabled chats and a removed default tag", () => {
   const dir = mkdtempSync(join(tmpdir(), "zo-tags-upgrade-"));
