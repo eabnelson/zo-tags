@@ -4,8 +4,6 @@ Use `@zo` in an enabled iMessage, WhatsApp, or Slack conversation to work with y
 
 The download runs as a background service on an enrolled Mac. A protected Website in your Zo workspace lets you add, rename and remove tags, choose their agents and channels, and see which channels are set up. Each tag can use Claude Code or Codex on the Mac, with Zo MCP attached on every turn, or run a specific workspace Agent. Local turns use your signed-in subscription. Workspace Agent turns use that Agent’s workspace billing and grants.
 
-[Watch the 33-second setup and chat demo](https://eabnelson.github.io/zo-tags/media/zo-tags-demo.mp4) for examples in iMessage, Slack, and WhatsApp. The Slack example shows replies from the user’s account in the MyCloud test build. The published v0.2.11 release posts Slack replies as a bot.
-
 ## Install on a connected Mac
 
 Use macOS 15 or newer, an active [Zo connected machine](https://cloud.zo.computer), and a locally signed-in `claude` or `codex`. If you still need to enroll, use the workspace CLI’s `zo machine enroll --workspace <workspace>`. The connector and Zo Tags must run as the same macOS user.
