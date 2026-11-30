@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-version=v0.2.11
+version=v0.3.0-dev.1
 repo=eabnelson/zo-tags
 test "$(uname -s)" = Darwin || { echo "Zo Tags requires macOS." >&2; exit 1; }
 case "$(uname -m)" in

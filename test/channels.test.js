@@ -1,131 +1,50 @@
-import { test, expect, mock, spyOn } from "bun:test";
-import { EventEmitter } from "node:events";
+import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { messagesEvent, whatsappEvent, whatsappAccount } from "../src/channels.js";
+import { chatKey } from "../src/store.js";
 
-test("all transports retain the observed reply destination and suppress echoes", async () => {
-  const dir = tmpdir();
-  const callbacks = {},
-    sends = [],
-    received = [];
-  const sub = { close: async () => {}, terminated: new Promise(() => {}) };
-  const provider = (name) => ({
-    qualify: async () => ({
-      status: "ready",
-      linkedJid: "owner",
-      databaseGeneration: "gen",
-    }),
-    subscribe: async (cb) => {
-      callbacks[name] = cb;
-      return sub;
-    },
-    reply: async (data) => {
-      sends.push(data);
-      return { status: "confirmed" };
-    },
-    close: async () => {},
-  });
-  mock.module("pronto-imessage", () => ({
-    createProntoMessages: () => provider("imessage"),
-  }));
-  mock.module("pronto-whatsapp", () => ({
-    createProntoWhatsapp: (options) => {
-      expect(options.deviceLabel).toBe("Zo Tags");
-      return provider("whatsapp");
-    },
-  }));
-  let socket;
-  mock.module("@slack/socket-mode", () => ({
-    SocketModeClient: class extends EventEmitter {
-      constructor() {
-        super();
-        socket = this;
-      }
-      async start() {}
-      async disconnect() {}
-    },
-  }));
-  const original = globalThis.fetch;
-  const lookup = spyOn(Bun, "which").mockImplementation((name) =>
-    ["imsg", "wacli"].includes(name) ? join(dir, name) : null,
-  );
-  const methods = [];
-  try {
-    globalThis.fetch = async (url, init) => {
-      const method = String(url).split("/").pop(),
-        args = JSON.parse(init.body);
-      methods.push([method, args]);
-      return Response.json({
-        ok: true,
-        team_id: "team",
-        user_id: "bot",
-        channel: { name: "team chat" },
-      });
-    };
-    const { startMessages, startWhatsapp, startSlack } = await import(
-      "../src/channels.js"
-    );
-    const receive = async (e) => {
-      received.push(e);
-      await e.reply("answer");
-    };
-    await startMessages(dir, "key", receive, () => {});
-    await startWhatsapp(dir, "key", receive, () => {});
-    const message = {
-      kind: "message",
-      text: "@zo hello",
-      providerMessageId: "id",
-      sender: "visitor",
-      occurredAt: new Date().toISOString(),
-    };
-    const imessage = {
-      conversation: { chatId: 11 },
-      conversationFacts: {},
-      message,
-    };
-    await callbacks.imessage.onEvent(imessage);
-    await callbacks.imessage.onEvent({
-      ...imessage,
-      message: { ...message, selfChatMirror: true },
-    });
-    const conversation = { chatJid: "group@g.us" };
-    await callbacks.whatsapp.onEvent({ conversation, message });
-    await callbacks.whatsapp.onEvent({
-      conversation,
-      message: { ...message, kind: "edit" },
-    });
-    expect(received.map((e) => e.channel)).toEqual(["iMessage", "WhatsApp"]);
-    expect(sends[0].conversation).toEqual(imessage.conversation);
-    expect(sends[1]).toMatchObject({
-      conversation,
-      quote: { providerMessageId: "id", sender: "visitor" },
-    });
-    await startSlack({ bot: "x", app: "x" }, receive, () => {});
-    socket.emit("slack_event", {
-      ack: async () => {},
-      body: {
-        event_id: "ev",
-        team_id: "team",
-        event: {
-          type: "message",
-          channel: "C42",
-          text: "<@bot> hi",
-          ts: "100.2",
-          thread_ts: "99.1",
-          user: "U1",
-        },
-      },
-    });
-    await Bun.sleep(10);
-    expect(received.at(-1).text).toBe("@zo hi");
-    expect(methods.at(-1)[0]).toBe("chat.postMessage");
-    expect(methods.at(-1)[1]).toMatchObject({
-      channel: "C42",
-      thread_ts: "99.1",
-      text: "answer",
-    });
-  } finally {
-    globalThis.fetch = original;
-    lookup.mockRestore();
+const group = { id: 12, account_id: "account", guid: "iMessage;+;group1", name: "Team", is_group: true };
+const message = {
+  chat_guid: group.guid, chat_id: 12, guid: "message", text: "@zo hello",
+  sender: "visitor", created_at: new Date().toISOString(),
+};
+
+test("Messages replies to the observed group and ignores mismatched destinations", async () => {
+  const sent = [];
+  const event = await messagesEvent(message, group, (...args) => sent.push(args));
+  expect(event.id).toBe(chatKey("imessage", group.account_id, group.guid));
+  await event.reply("answer");
+  expect(sent).toEqual([[group, "answer"]]);
+  expect(await messagesEvent(message, { ...group, guid: "other" })).toBeUndefined();
+  expect(await messagesEvent({ ...message, is_reaction: true }, group)).toBeUndefined();
+});
+
+test("Messages accepts the outgoing copy of a self-chat tag exactly once", async () => {
+  const self = { ...group, is_group: false, identifier: "me", last_addressed_handle: "me" };
+  expect(await messagesEvent({ ...message, sender: "me", is_from_me: false }, self)).toBeUndefined();
+  expect(await messagesEvent({ ...message, sender: "me", is_from_me: true }, self)).toBeDefined();
+});
+
+test("WhatsApp user and group replies quote the incoming message under the paired identity", async () => {
+  for (const jid of ["123@s.whatsapp.net", "120300@g.us"]) {
+    const sent = [];
+    const row = { ChatJID: jid, MsgID: "message", SenderJID: "123@s.whatsapp.net", Text: "@zo hello",
+      Timestamp: new Date().toISOString(), FromMe: true };
+    const send = args => sent.push(args);
+    const e = whatsappEvent("account", row, send);
+    expect(e.id).toBe(chatKey("whatsapp", "account", jid));
+    await e.reply("answer");
+    expect(sent).toEqual([["send", "text", "--allow-self", "--to", jid, "--reply-to", "message",
+      "--reply-to-sender", row.SenderJID, "--message", "answer"]]);
+    for (const flags of [{ Edited: true }, { ReactionToID: "old" }, { ChatJID: "status@broadcast" }])
+      expect(whatsappEvent("account", { ...row, ...flags }, send)).toBeUndefined();
   }
+});
+
+test.skipIf(!Bun.which("wacli"))("an empty wacli store starts unpaired", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "zo-tags-wa-"));
+  try { expect(await whatsappAccount(dir)).toBeNull(); }
+  finally { await rm(dir, { recursive: true, force: true }); }
 });

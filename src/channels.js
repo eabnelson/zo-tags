@@ -1,191 +1,174 @@
 import { join } from "node:path";
-import { createProntoMessages } from "pronto-imessage";
-import { createProntoWhatsapp } from "pronto-whatsapp";
-import { SocketModeClient } from "@slack/socket-mode";
-import { chatKey } from "./store.js";
+import { stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
+import { setTimeout as delay } from "node:timers/promises";
+import { chatKey, getMeta, setMeta } from "./store.js";
+import { command } from "./runtime.js";
 
 function binary(name) {
   const path = Bun.which(name);
-  if (!path) throw Error("Install " + name + " on the machine.");
+  if (!path) throw Error("Install " + name + " on this Mac.");
   return path;
 }
-function delivered(result) {
-  if (result.status !== "confirmed")
-    throw Error("Channel delivery " + result.status);
+
+function runChild(path, args, options) {
+  return Bun.spawn([path, ...args], { stdin: "ignore", stdout: "ignore", stderr: "ignore", ...options });
 }
-export function whatsapp(dir, key) {
-  return createProntoWhatsapp({
-    wacliPath: binary("wacli"),
-    deviceLabel: "Zo Tags",
-    storeDir: join(dir, "whatsapp"),
-    statePath: join(dir, "whatsapp.json"),
-    referenceKey: key,
-  });
+
+function normalizeHandle(value) {
+  return String(value || "").trim().toLowerCase();
 }
-export async function startMessages(dir, key, receive, status) {
-  const messages = createProntoMessages({
-    imsgPath: binary("imsg"),
-    statePath: join(dir, "imessage.json"),
-    referenceKey: key,
-  });
-  try {
-    const { databaseGeneration } = await messages.qualify();
-    const sub = await messages.subscribe({
-      onRecovery: (outcome) =>
-        status(
-          outcome.action === "retrying-checkpoint"
-            ? "reconnecting"
-            : "listening",
-          true,
-        ),
-      async onEvent({ message, conversation, conversationFacts }) {
-        if (message.kind !== "message" || message.selfChatMirror) return;
-        const routing = conversationFacts.routing;
-        const id = routing
-          ? chatKey("imessage", routing.accountId, routing.conversationId)
-          : chatKey("imessage", databaseGeneration, conversation.chatId);
-        const label =
-          routing?.label ||
-          routing?.participants?.join(", ") ||
-          "Messages chat " + conversation.chatId;
-        await receive({
-          id,
-          channel: "iMessage",
-          label,
-          message: message.providerMessageId,
-          time: Date.parse(message.occurredAt),
-          text: message.text,
-          reply: async (text) =>
-            delivered(await messages.reply({ conversation, text })),
+
+export function messagesEvent(message, group, send) {
+  if (!message.guid || !message.text || message.is_reaction || !message.chat_guid ||
+      message.chat_guid !== group.guid || group.id !== message.chat_id) return;
+  const account = group.account_id || group.account_login || group.last_addressed_handle;
+  if (!account) return;
+  // Messages also emits an incoming copy in a one-person conversation with yourself.
+  const sender = normalizeHandle(message.sender);
+  const self = [group.account_login, group.last_addressed_handle, message.destination_caller_id]
+    .some(value => sender && sender === normalizeHandle(value));
+  if (!message.is_from_me && !group.is_group && self &&
+      sender === normalizeHandle(group.identifier)) return;
+  return {
+    id: chatKey("imessage", account, group.guid), channel: "iMessage",
+    label: group.name || group.identifier, message: message.guid,
+    time: Date.parse(message.created_at), text: message.text,
+    reply: text => send(group, text),
+  };
+}
+
+export async function startMessages(db, receive, status) {
+  const path = binary("imsg");
+  const groupFor = async id => {
+    const { stdout } = await command(path, ["group", "--chat-id", String(id), "--json"]);
+    return JSON.parse(stdout);
+  };
+  // Verify Messages access before the website marks this channel as set up.
+  await command(path, ["chats", "--limit", "1", "--json"]);
+  const source = await stat(join(homedir(), "Library", "Messages", "chat.db"), { bigint: true });
+  const generation = source.dev + "/" + source.ino;
+  const checkpoint = getMeta(db, "messagesCursor");
+  const args = ["watch", "--json"];
+  if (checkpoint?.generation === generation && Number.isSafeInteger(checkpoint.row))
+    args.push("--since-rowid", String(checkpoint.row));
+  const child = runChild(path, args, { stdout: "pipe" });
+  let closing = false;
+  const terminated = (async () => {
+    const lines = createInterface({ input: Readable.fromWeb(child.stdout), crlfDelay: Infinity });
+    try {
+      for await (const line of lines) {
+        if (closing || !line.trim()) continue;
+        const message = JSON.parse(line);
+        if (!Number.isSafeInteger(message.id) || !Number.isSafeInteger(message.chat_id)) continue;
+        if (!message.text || Date.parse(message.created_at) < Date.now() - 300_000) {
+          setMeta(db, "messagesCursor", { generation, row: message.id });
+          continue;
+        }
+        const event = messagesEvent(message, await groupFor(message.chat_id), async (group, text) => {
+          if (closing) return;
+          const current = await groupFor(group.id);
+          if (current.guid !== group.guid || current.account_id !== group.account_id ||
+              current.account_login !== group.account_login || current.last_addressed_handle !== group.last_addressed_handle)
+            throw Error("The Messages conversation changed before delivery.");
+          await command(path, ["send", "--chat-guid", group.guid, "--text", text]);
         });
-      },
-    });
-    status("listening", true);
-    return { close: () => messages.close(), terminated: sub.terminated };
-  } catch (error) {
-    await messages.close().catch(() => {});
-    throw error;
-  }
+        if (event) await receive(event);
+        setMeta(db, "messagesCursor", { generation, row: message.id });
+      }
+      if (await child.exited && !closing) throw Error("The Messages watcher stopped.");
+    } finally {
+      lines.close();
+      child.kill();
+    }
+  })();
+  status("listening", true);
+  return { terminated, close: async () => { closing = true; child.kill(); await child.exited; } };
 }
-export async function startWhatsapp(dir, key, receive, status) {
-  const wa = whatsapp(dir, key);
-  const account = await wa.qualify();
-  if (account.status !== "ready") {
+
+function waArgs(dir) {
+  return ["--store", join(dir, "whatsapp")];
+}
+
+async function waData(dir, args) {
+  const { stdout } = await command(binary("wacli"), [...waArgs(dir), "--json", "--read-only", ...args]);
+  const result = JSON.parse(stdout);
+  if (!result.success) throw Error("WhatsApp store read failed.");
+  return result.data;
+}
+
+export async function whatsappAccount(dir) {
+  const auth = await waData(dir, ["auth", "status"]);
+  return auth.authenticated && auth.linked_jid || null;
+}
+
+export async function pairWhatsapp(dir) {
+  const child = runChild(binary("wacli"), [...waArgs(dir), "auth", "--idle-exit", "5s"], {
+    stdin: "inherit", stdout: "inherit", stderr: "inherit",
+    env: { ...process.env, WACLI_DEVICE_LABEL: "Zo Tags", WACLI_DEVICE_PLATFORM: "DESKTOP" },
+  });
+  if (await child.exited || !await whatsappAccount(dir)) throw Error("WhatsApp pairing did not finish.");
+}
+
+export function whatsappEvent(account, message, send) {
+  const jid = message.ChatJID;
+  if (typeof jid !== "string" || !/^[0-9-]+@(s\.whatsapp\.net|g\.us|lid)$/.test(jid) ||
+      !message.MsgID || !message.Text || message.Edited || message.Revoked ||
+      message.DeletedForMe || message.ReactionToID) return;
+  return {
+    id: chatKey("whatsapp", account, jid), channel: "WhatsApp",
+    label: message.ChatName || jid, message: message.MsgID,
+    text: message.Text, time: Date.parse(message.Timestamp),
+    reply: text => send(["send", "text", "--allow-self", "--to", jid, "--reply-to", message.MsgID,
+      ...(message.SenderJID ? ["--reply-to-sender", message.SenderJID] : []), "--message", text]),
+  };
+}
+
+export async function startWhatsapp(dir, receive, status) {
+  const account = await whatsappAccount(dir);
+  if (!account) {
     status("needs_link", false);
     throw Error("Run zo-tags connect whatsapp to link the account.");
   }
-  status("starting", true);
-  const sub = await wa.subscribe({
-    onHealth: (h) =>
-      status(h.state, h.state === "needs_link" ? false : undefined),
-    async onEvent({ message, conversation }) {
-      if (message.kind !== "message") return;
-      await receive({
-        id: chatKey("whatsapp", account.linkedJid, conversation.chatJid),
-        channel: "WhatsApp",
-        label: conversation.chatJid,
-        message: message.providerMessageId,
-        text: message.text,
-        time: Date.parse(message.occurredAt),
-        reply: async (text) =>
-          delivered(
-            await wa.reply({
-              conversation,
-              text,
-              quote: {
-                providerMessageId: message.providerMessageId,
-                sender: message.sender,
-              },
-            }),
-          ),
-      });
-    },
-  });
-  return sub;
-}
-async function slackApi(token, method, args = {}) {
-  const res = await fetch("https://slack.com/api/" + method, {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(15000),
-    headers: {
-      Authorization: "Bearer " + token,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(args),
-  });
-  const data = await res.json();
-  if (!data.ok)
-    throw Error("Slack " + method + ": " + (data.error || res.status));
-  return data;
-}
-export async function startSlack(tokens, receive, status) {
-  if (!tokens?.app || !tokens?.bot) {
-    status("needs_link", false);
-    throw Error("Run zo-tags connect slack to link the app.");
-  }
-  status("starting", true);
-  const auth = await slackApi(tokens.bot, "auth.test");
-  const socket = new SocketModeClient({ appToken: tokens.app });
-  const names = new Map();
-  let chain = Promise.resolve();
-  async function message(body) {
-    const e = body.event;
-    if (
-      body.team_id !== auth.team_id ||
-      e.type !== "message" ||
-      !e.user ||
-      e.bot_id ||
-      e.user === auth.user_id ||
-      (e.subtype && e.subtype !== "thread_broadcast") ||
-      !e.text
-    )
-      return;
-    if (!names.has(e.channel)) {
-      const info = await slackApi(tokens.bot, "conversations.info", {
-        channel: e.channel,
-      }).catch(() => null);
-      names.set(e.channel, info?.channel?.name || e.channel);
+  const path = binary("wacli");
+  const sync = runChild(path, [...waArgs(dir), "sync", "--follow", "--presence-mode", "quiet"]);
+  const stop = new AbortController();
+  const observed = new Map();
+  async function poll() {
+    while (!stop.signal.aborted) {
+      if (await whatsappAccount(dir) !== account) throw Error("Reconnect the WhatsApp account.");
+      const cutoff = Date.now() - 300_000;
+      let limit = 128;
+      let messages;
+      do {
+        const data = await waData(dir, ["messages", "list", "--after", new Date(cutoff).toISOString(), "--limit", String(limit)]);
+        messages = data.messages || [];
+        if (messages.length < limit) break;
+        limit *= 2;
+      } while (!stop.signal.aborted);
+      for (const [id, time] of observed) if (time < cutoff) observed.delete(id);
+      for (const message of messages.reverse()) {
+        if (stop.signal.aborted) return;
+        const event = whatsappEvent(account, message, async args => {
+          if (stop.signal.aborted || await whatsappAccount(dir) !== account)
+            throw Error("The WhatsApp account changed before delivery.");
+          await command(path, [...waArgs(dir), ...args]);
+        });
+        if (!event || event.time < cutoff || !Number.isFinite(event.time)) continue;
+        const key = JSON.stringify([event.id, event.message]);
+        if (observed.has(key)) continue;
+        await receive(event);
+        observed.set(key, event.time);
+      }
+      status("listening", true);
+      await delay(3000, undefined, { signal: stop.signal });
     }
-    const text = e.text.replaceAll("<@" + auth.user_id + ">", "@zo");
-    await receive({
-      id: chatKey("slack", body.team_id, e.channel),
-      channel: "Slack",
-      label: names.get(e.channel),
-      message: body.event_id,
-      text,
-      time: Number(e.ts) * 1000,
-      reply: (answer) =>
-        slackApi(tokens.bot, "chat.postMessage", {
-          channel: e.channel,
-          thread_ts: e.thread_ts || e.ts,
-          text: answer,
-          mrkdwn: false,
-          unfurl_links: false,
-          unfurl_media: false,
-        }),
-    });
   }
-  socket.on("slack_event", async ({ ack, body }) => {
-    try {
-      await ack();
-      chain = chain
-        .then(() => message(body))
-        .catch((error) => console.error(error.message));
-    } catch {
-      console.error("Slack acknowledgement failed");
-    }
-  });
-  socket.on("connected", () => status("listening"));
-  socket.on("reconnecting", () => status("reconnecting"));
-  const terminated = new Promise((resolve) =>
-    socket.on("disconnected", resolve),
-  );
-  try {
-    await socket.start();
-  } catch (error) {
-    await socket.disconnect().catch(() => {});
-    throw error;
-  }
-  return { close: () => socket.disconnect(), terminated };
+  const close = async () => { stop.abort(); sync.kill(); await sync.exited; };
+  const terminated = Promise.race([poll(), sync.exited.then(() => {
+    if (!stop.signal.aborted) throw Error("WhatsApp sync stopped.");
+  })]).finally(close);
+  return { close, terminated };
 }
