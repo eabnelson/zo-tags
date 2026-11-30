@@ -27,7 +27,6 @@ import { subscriptions, localTurn, command } from "./runtime.js";
 import {
   startMessages,
   startWhatsapp,
-  startSlack,
   whatsapp,
 } from "./channels.js";
 import { connectSlackDesktop, startSlackDesktop } from "./slack-desktop.js";
@@ -218,12 +217,8 @@ async function daemon(db, id, dir, binding) {
       status("Slack", online ? "listening" : value, true);
     },
   ));
-  if (!workspaces.length) {
-    const legacy = getMeta(db, "slack");
-    if (legacy?.app && legacy?.bot)
-      slackJobs.push(supervise("Slack", report => startSlack(legacy, receive, report)));
-    else status("Slack", "Run zo-tags connect slack to choose a workspace.", false);
-  }
+  if (!workspaces.length)
+    status("Slack", "Connect a Slack user account to enable replies.", false);
   await Promise.all([
     supervise("iMessage", (status) => startMessages(dir, key, receive, status)),
     supervise("WhatsApp", (status) => startWhatsapp(dir, key, receive, status)),

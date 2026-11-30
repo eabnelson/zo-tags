@@ -100,13 +100,14 @@ test("tag matching handles punctuation, case and word boundaries", () => {
 });
 test("tag edits, renames and removals apply per channel in enabled chats", async () => {
   const { db, edit, event, run, replies } = fixture();
+  setMeta(db, "slackWorkspaces", [{ id: "example", label: "Example" }]);
   await handle(db, event(), run);
   setChatEnabled(db, "chat", true);
   const save = {
     op: "save",
     name: "review",
     route: "agent:res_A",
-    channels: ["Slack"],
+    channels: ["Slack:example"],
   };
   edit(save);
   expect(() => edit(save)).toThrow("already exists");
@@ -134,6 +135,7 @@ test("tag edits, renames and removals apply per channel in enabled chats", async
 });
 test("channel cards distinguish setup from live health and count assigned tags", () => {
   const { db } = fixture();
+  setMeta(db, "slackWorkspaces", [{ id: "example", label: "Example" }]);
   setMeta(db, "channels", { WhatsApp: "connected", Slack: "reconnecting" });
   setMeta(db, "channelSetup", { WhatsApp: true, Slack: true });
   setMeta(db, "heartbeat", Date.now());
@@ -144,6 +146,16 @@ test("channel cards distinguish setup from live health and count assigned tags",
   ]);
   setMeta(db, "heartbeat", Date.now() - 90001);
   expect(snapshot(db).channels.every((c) => !c.online)).toBe(true);
+});
+test("an old bot connection cannot enable Slack or accept tag assignments", () => {
+  const { db, edit } = fixture();
+  setMeta(db, "slack", { app: "legacy", bot: "legacy" });
+  setMeta(db, "heartbeat", Date.now());
+  setMeta(db, "channels", { Slack: "listening" });
+  expect(snapshot(db).channels.find(ch => ch.name === "Slack"))
+    .toMatchObject({ configured: false, online: false });
+  expect(() => edit({ op: "save", name: "pilot", route: "codex", channels: ["Slack"] }))
+    .toThrow("set up");
 });
 test("tag saves require current channel setup, even for previously assigned channels", () => {
   const { db, edit } = fixture();

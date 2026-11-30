@@ -1,9 +1,8 @@
 import { test, expect, mock, spyOn } from "bun:test";
-import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-test("all transports retain the observed reply destination and suppress echoes", async () => {
+test("iMessage and WhatsApp retain the observed reply destination and suppress echoes", async () => {
   const dir = tmpdir();
   const callbacks = {},
     sends = [],
@@ -34,35 +33,11 @@ test("all transports retain the observed reply destination and suppress echoes",
       return provider("whatsapp");
     },
   }));
-  let socket;
-  mock.module("@slack/socket-mode", () => ({
-    SocketModeClient: class extends EventEmitter {
-      constructor() {
-        super();
-        socket = this;
-      }
-      async start() {}
-      async disconnect() {}
-    },
-  }));
-  const original = globalThis.fetch;
   const lookup = spyOn(Bun, "which").mockImplementation((name) =>
     ["imsg", "wacli"].includes(name) ? join(dir, name) : null,
   );
-  const methods = [];
   try {
-    globalThis.fetch = async (url, init) => {
-      const method = String(url).split("/").pop(),
-        args = JSON.parse(init.body);
-      methods.push([method, args]);
-      return Response.json({
-        ok: true,
-        team_id: "team",
-        user_id: "bot",
-        channel: { name: "team chat" },
-      });
-    };
-    const { startMessages, startWhatsapp, startSlack } = await import(
+    const { startMessages, startWhatsapp } = await import(
       "../src/channels.js"
     );
     const receive = async (e) => {
@@ -100,32 +75,7 @@ test("all transports retain the observed reply destination and suppress echoes",
       conversation,
       quote: { providerMessageId: "id", sender: "visitor" },
     });
-    await startSlack({ bot: "x", app: "x" }, receive, () => {});
-    socket.emit("slack_event", {
-      ack: async () => {},
-      body: {
-        event_id: "ev",
-        team_id: "team",
-        event: {
-          type: "message",
-          channel: "C42",
-          text: "<@bot> hi",
-          ts: "100.2",
-          thread_ts: "99.1",
-          user: "U1",
-        },
-      },
-    });
-    await Bun.sleep(10);
-    expect(received.at(-1).text).toBe("@zo hi");
-    expect(methods.at(-1)[0]).toBe("chat.postMessage");
-    expect(methods.at(-1)[1]).toMatchObject({
-      channel: "C42",
-      thread_ts: "99.1",
-      text: "answer",
-    });
   } finally {
-    globalThis.fetch = original;
     lookup.mockRestore();
   }
 });

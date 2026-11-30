@@ -8,7 +8,6 @@
     "build": "bun scripts/build.js"
   },
   "dependencies": {
-    "@slack/socket-mode": "^2.0.0",
     "fflate": "0.8.2",
     "pronto-imessage": "0.5.3",
     "pronto-slack": "./vendor/pronto-slack",

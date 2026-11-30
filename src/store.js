@@ -108,10 +108,11 @@ export function snapshot(db) {
     channels: channelNames.map((name) => {
       const detail = health[name] || "Waiting for service";
       const listening = ["listening", "connected"].includes(detail);
+      const configured = name === "Slack" ? workspaces.length > 0 : (setup[name] ?? listening);
       return {
         name,
-        configured: setup[name] ?? listening,
-        online: Date.now() - heartbeat < 90000 && listening,
+        configured,
+        online: configured && Date.now() - heartbeat < 90000 && listening,
         tagCount: tags.filter(tag => tag.channels.includes(name) ||
           (name === "Slack" && workspaces.some(w => usesChannel(tag.channels, name, w.id)))).length,
       };
@@ -153,7 +154,7 @@ export function administerRequest(db, request) {
           throw Error("Choose an available runtime or workspace agent.");
         const allowed = [
           ...settings.channels
-            .filter(ch => ch.configured && (ch.name !== "Slack" || !settings.slackWorkspaces.length))
+            .filter(ch => ch.configured && ch.name !== "Slack")
             .map(ch => ch.name),
           ...settings.slackWorkspaces.map(w => "Slack:" + w.id),
         ];
