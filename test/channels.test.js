@@ -48,3 +48,15 @@ test.skipIf(!Bun.which("wacli"))("an empty wacli store starts unpaired", async (
   try { expect(await whatsappAccount(dir)).toBeNull(); }
   finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("both channels report who sent the message", () => {
+  const imessage = messagesEvent({ ...message, sender: "+15550100", sender_name: "Raj" }, group, () => {});
+  expect(imessage.sender).toEqual({ id: "+15550100", name: "Raj", self: false });
+  const unsaved = messagesEvent(message, group, () => {});
+  expect(unsaved.sender).toEqual({ id: "visitor", name: undefined, self: false });
+  const whatsapp = whatsappEvent("account", {
+    ChatJID: "120300@g.us", MsgID: "m", SenderJID: "987@lid", SenderName: "Priya",
+    Text: "@zo hello", Timestamp: new Date().toISOString(), FromMe: false,
+  }, () => {});
+  expect(whatsapp.sender).toEqual({ id: "987@lid", name: "Priya", self: false });
+});

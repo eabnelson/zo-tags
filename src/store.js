@@ -179,8 +179,24 @@ export function matchTag(db, text, channel) {
   }
 }
 const replyPrefix = "Zo Tags · @";
+function senderField(value, limit) {
+  return String(value || "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim().slice(0, limit);
+}
+// Names are chosen by participants, so they are flattened to one line and quoted
+// to keep them from posing as instructions. Agents should key state on the ID.
+export function requestText(text, sender) {
+  if (!sender) return text;
+  const name = senderField(sender.name, 64);
+  const senderId = senderField(sender.id, 128);
+  const parts = [
+    ...(name ? ["name " + JSON.stringify(name)] : []),
+    ...(senderId ? ["id " + JSON.stringify(senderId)] : []),
+    ...(sender.self ? ["sent from this Mac's own account"] : []),
+  ];
+  return parts.length ? "Sender: " + parts.join(", ") + "\n\n" + text : text;
+}
 export async function handle(db, event, run) {
-  const { id, channel, label, message, text, time, reply } = event;
+  const { id, channel, label, message, text, time, reply, sender } = event;
   db.query(
     "INSERT INTO chats(id,channel,label) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET label=excluded.label WHERE label!=excluded.label",
   ).run(id, channel, label);
@@ -206,7 +222,7 @@ export async function handle(db, event, run) {
     return;
   let answer;
   try {
-    answer = await run(tag.route, text);
+    answer = await run(tag.route, requestText(text, sender));
   } catch (error) {
     console.error("Turn failed:", error.message);
     answer = "I couldn’t finish that request. Check the machine’s Zo Tags log.";
