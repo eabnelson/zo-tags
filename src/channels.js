@@ -36,6 +36,8 @@ export function messagesEvent(message, group, send) {
     id: chatKey("imessage", account, group.guid), channel: "iMessage",
     label: group.name || group.identifier, message: message.guid,
     time: Date.parse(message.created_at), text: message.text,
+    // sender_name comes from the Mac's Contacts and is absent for unsaved handles.
+    sender: { id: message.sender, name: message.sender_name, self: !!message.is_from_me },
     reply: text => send(group, text),
   };
 }
@@ -121,6 +123,8 @@ export function whatsappEvent(account, message, send) {
     id: chatKey("whatsapp", account, jid), channel: "WhatsApp",
     label: message.ChatName || jid, message: message.MsgID,
     text: message.Text, time: Date.parse(message.Timestamp),
+    // SenderName is the sender's self-chosen WhatsApp profile name; SenderJID is the stable ID.
+    sender: { id: message.SenderJID, name: message.SenderName, self: !!message.FromMe },
     reply: text => send(["send", "text", "--allow-self", "--to", jid, "--reply-to", message.MsgID,
       ...(message.SenderJID ? ["--reply-to-sender", message.SenderJID] : []), "--message", text]),
   };
