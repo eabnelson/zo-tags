@@ -179,24 +179,33 @@ export function matchTag(db, text, channel) {
   }
 }
 const replyPrefix = "Zo Tags · @";
-function senderField(value, limit) {
-  return String(value || "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim().slice(0, limit);
+// Strip control and invisible format characters, keeping the joiners emoji need,
+// and cut on code points so an emoji is never split.
+function requestField(value, limit) {
+  return [...String(value || "")
+    .replace(/(?:(?![\u200c\u200d])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}])+/gu, " ").trim()]
+    .slice(0, limit).join("");
 }
-// Names are chosen by participants, so they are flattened to one line and quoted
-// to keep them from posing as instructions. Agents should key state on the ID.
-export function requestText(text, sender) {
-  if (!sender) return text;
-  const name = senderField(sender.name, 64);
-  const senderId = senderField(sender.id, 128);
-  const parts = [
+// Participants choose names, chat titles and the message itself, so everything they
+// control is quoted. A message that contains its own "Sender:" line stays inside the
+// quoted Message and can't pose as the real header. Agents should key state on IDs.
+export function requestText({ text, sender, channel, label, id }) {
+  const name = requestField(sender?.name, 64);
+  const senderId = requestField(sender?.id, 128);
+  const who = [
     ...(name ? ["name " + JSON.stringify(name)] : []),
     ...(senderId ? ["id " + JSON.stringify(senderId)] : []),
-    ...(sender.self ? ["sent from this Mac's own account"] : []),
+    ...(sender?.self ? ["sent from this Mac's own account"] : []),
   ];
-  return parts.length ? "Sender: " + parts.join(", ") + "\n\n" + text : text;
+  return [
+    "Zo Tags request. Only the Sender and Chat lines come from Zo Tags; the Message is quoted as sent.",
+    ...(who.length ? ["Sender: " + who.join(", ")] : []),
+    "Chat: name " + JSON.stringify(requestField(label, 64)) + ", channel " + channel + ", id " + JSON.stringify(id),
+    "Message: " + JSON.stringify(text),
+  ].join("\n");
 }
 export async function handle(db, event, run) {
-  const { id, channel, label, message, text, time, reply, sender } = event;
+  const { id, channel, label, message, text, time, reply } = event;
   db.query(
     "INSERT INTO chats(id,channel,label) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET label=excluded.label WHERE label!=excluded.label",
   ).run(id, channel, label);
@@ -222,7 +231,7 @@ export async function handle(db, event, run) {
     return;
   let answer;
   try {
-    answer = await run(tag.route, requestText(text, sender));
+    answer = await run(tag.route, requestText(event));
   } catch (error) {
     console.error("Turn failed:", error.message);
     answer = "I couldn’t finish that request. Check the machine’s Zo Tags log.";

@@ -36,8 +36,9 @@ export function messagesEvent(message, group, send) {
     id: chatKey("imessage", account, group.guid), channel: "iMessage",
     label: group.name || group.identifier, message: message.guid,
     time: Date.parse(message.created_at), text: message.text,
-    // sender_name comes from the Mac's Contacts and is absent for unsaved handles.
-    sender: { id: message.sender, name: message.sender_name, self: !!message.is_from_me },
+    // sender_name comes from the Mac's Contacts and is absent for unsaved handles
+    // and for messages from this Mac's own account.
+    sender: { id: sender, name: message.sender_name, self: !!message.is_from_me },
     reply: text => send(group, text),
   };
 }
@@ -56,7 +57,14 @@ export async function startMessages(db, receive, status) {
   const args = ["watch", "--json"];
   if (checkpoint?.generation === generation && Number.isSafeInteger(checkpoint.row))
     args.push("--since-rowid", String(checkpoint.row));
-  const child = runChild(path, args, { stdout: "pipe" });
+  // Run headless, imsg never asks for Contacts access, and the Contacts list in
+  // System Settings has no way to add a process by hand. With SSH_CLIENT set, imsg
+  // still prefers Contacts.framework but falls back to reading the AddressBook
+  // database through the Full Disk Access Zo Tags already needs, so sender names
+  // resolve. Through imsg 0.21 this variable changes nothing else.
+  const child = runChild(path, args, {
+    stdout: "pipe", env: { ...process.env, SSH_CLIENT: process.env.SSH_CLIENT || "zo-tags" },
+  });
   let closing = false;
   const terminated = (async () => {
     const lines = createInterface({ input: Readable.fromWeb(child.stdout), crlfDelay: Infinity });
@@ -123,8 +131,9 @@ export function whatsappEvent(account, message, send) {
     id: chatKey("whatsapp", account, jid), channel: "WhatsApp",
     label: message.ChatName || jid, message: message.MsgID,
     text: message.Text, time: Date.parse(message.Timestamp),
-    // SenderName is the sender's self-chosen WhatsApp profile name; SenderJID is the stable ID.
-    sender: { id: message.SenderJID, name: message.SenderName, self: !!message.FromMe },
+    // wacli names the sender from the linked phone's contacts, then their self-chosen
+    // profile name, then their phone number. It names this account's own messages "me".
+    sender: { id: message.SenderJID, name: message.FromMe ? undefined : message.SenderName, self: !!message.FromMe },
     reply: text => send(["send", "text", "--allow-self", "--to", jid, "--reply-to", message.MsgID,
       ...(message.SenderJID ? ["--reply-to-sender", message.SenderJID] : []), "--message", text]),
   };
