@@ -59,4 +59,11 @@ test("both channels report who sent the message", () => {
     Text: "@zo hello", Timestamp: new Date().toISOString(), FromMe: false,
   }, () => {});
   expect(whatsapp.sender).toEqual({ id: "987@lid", name: "Priya", self: false });
+  const own = whatsappEvent("account", {
+    ChatJID: "120300@g.us", MsgID: "m2", SenderJID: "1555@s.whatsapp.net", SenderName: "me",
+    Text: "@zo hello", Timestamp: new Date().toISOString(), FromMe: true,
+  }, () => {});
+  expect(own.sender).toEqual({ id: "1555@s.whatsapp.net", name: undefined, self: true });
+  const mixedCase = messagesEvent({ ...message, sender: " Raj@Example.com " }, group, () => {});
+  expect(mixedCase.sender.id).toBe("raj@example.com");
 });
